@@ -233,15 +233,12 @@ npm run test:mihomo # 用本机 mihomo 内核校验产出配置，需要网络
 
 - **配色走 Bootstrap 的 CSS 变量**（`var(--bs-body-bg)` 之类），深色模式靠 head 里那段
   内联脚本切 `data-bs-theme` 实现，不需要另写一套深色样式。
-- **移动端优先**：小屏下输入控件字号不低于 16px（iOS 会在更小的字号上放大整个页面），
-  操作按钮吸在底部（`.actions`，内边距含安全区），列用 `col-12 col-sm-*` 堆叠。
-- 表单里出现过的元素 id（`inputText` / `rules` / `dns` / `udp` / `tfo` / `ovr` / `lm` /
-  `outputText` / `copied` / `histList` / `histCount` / `histToggle` / `histSave` /
-  `histEmpty`）被内联脚本按 id 取用，改结构时一起改。
-- **历史记录只存原文**：订阅链接和节点链接存 `localStorage`（`zju.sub.history.v1`，
-  输入草稿 `zju.sub.draft.v1`），勾选条目与输入框内容用 `|` 拼成 `url` 交给后端；
-  生成时输入框里的新内容自动入库并清空，勾选项才是组合的来源。存量有上限，配额满时
-  先丢未勾选的旧条目。
+- **移动端优先**：小屏输入控件字号不低于 16px，底部操作栏内边距包含安全区。桌面并排展示
+  新输入和历史记录，小屏依次堆叠。设置通过原生 `details` 折叠。
+- 修改表单结构时，同步检查内联脚本按 id 查找的控件。
+- 历史记录（`zju.sub.history.v1`）和输入草稿（`zju.sub.draft.v1`）存 `localStorage`。
+  勾选条目和输入框内容用 `|` 拼成 `url`。保存失败时保留输入并显示存储状态。
+  修改组合或设置后清除旧链接，复制按钮在生成新链接后启用。
 
 ## 约定
 

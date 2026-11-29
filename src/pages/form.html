@@ -14,9 +14,9 @@
 </script>
 <style>
   /* 颜色一律走 Bootstrap 的 CSS 变量，这样深色模式不用额外写一套 */
-  body { background: var(--bs-tertiary-bg); min-width: 320px; }
-  .app { max-width: 780px; }
-  .card { border-color: var(--bs-border-color); border-radius: .75rem; overflow: hidden; }
+  body { background: var(--bs-tertiary-bg); }
+  .app { max-width: 1000px; }
+  .card { border-color: var(--bs-border-color); border-radius: 1rem; }
   .brand { font-weight: 600; letter-spacing: .01em; }
   .brand-lockup { display: inline-flex; align-items: center; gap: .55rem; }
   .cat-logo { position: relative; display: inline-block; width: 2.15rem; height: 2.15rem; image-rendering: pixelated; background: var(--bs-primary); clip-path: polygon(0 25%, 25% 25%, 25% 0, 40% 15%, 60% 15%, 75% 0, 75% 25%, 100% 25%, 100% 100%, 0 100%); }
@@ -25,19 +25,41 @@
   .brand small { font-weight: 400; color: var(--bs-secondary-color); }
   .form-label { font-size: .875rem; color: var(--bs-secondary-color); margin-bottom: .25rem; }
   .hint { font-size: .8rem; color: var(--bs-secondary-color); }
-  .section + .section { border-top: 1px solid var(--bs-border-color-translucent); margin-top: 1rem; padding-top: 1rem; }
-  textarea { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .82rem; }
+  .source-grid { display: grid; gap: 1rem; }
+  .source-panel { min-width: 0; padding: 1rem; border: 1px solid var(--bs-border-color); border-radius: .75rem; }
+  .panel-title { margin: 0; font-size: 1rem; font-weight: 600; }
+  textarea { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .875rem; resize: vertical; }
+  #inputText { min-height: 8rem; }
   .out { background: var(--bs-tertiary-bg); }
-  /* 历史记录：条目多时内部滚动，别把整页撑长 */
-  .hist-list { max-height: 12.5rem; overflow-y: auto; border: 1px solid var(--bs-border-color); border-radius: .5rem; }
-  .hist-list:empty { display: none; }
-  .hist-item { display: flex; align-items: center; gap: .5rem; padding: .4rem .55rem; }
+  .history-tools { display: grid; gap: .5rem; }
+  .history-tools .btn, #histSave { min-height: 2.75rem; }
+  .hist-list {
+    max-height: 16rem; overflow-y: auto; margin: .5rem 0 0; padding: 0; list-style: none;
+    border: 1px solid var(--bs-border-color); border-radius: .5rem;
+  }
+  .hist-item { display: flex; align-items: center; }
+  .hist-item[hidden] { display: none; }
   .hist-item + .hist-item { border-top: 1px solid var(--bs-border-color-translucent); }
-  .hist-item .form-check-input { flex-shrink: 0; margin: 0; }
-  .hist-kind { flex-shrink: 0; font-weight: 400; }
-  .hist-label { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .82rem; }
-  .hist-item .btn-close { flex-shrink: 0; padding: .3rem; }
-  #histToggle[disabled] { opacity: .5; }
+  .hist-item:has(:checked) { background: var(--bs-primary-bg-subtle); }
+  .hist-choice {
+    display: flex; align-items: center; flex: 1; gap: .5rem;
+    min-width: 0; min-height: 2.75rem; padding: .45rem .65rem; cursor: pointer;
+  }
+  .hist-choice .form-check-input { flex: none; margin: 0; }
+  .hist-kind { flex: none; font-size: .75rem; color: var(--bs-secondary-color); }
+  .hist-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .875rem; }
+  .hist-remove { flex: none; min-width: 2.75rem; min-height: 2.75rem; font-size: 1.15rem; }
+  .history-message {
+    background: var(--bs-tertiary-bg); border: 1px dashed var(--bs-border-color);
+    border-radius: .5rem; margin: .5rem 0 0; padding: 1rem;
+  }
+  .settings { margin-top: 1rem; padding: .75rem 1rem; border: 1px solid var(--bs-border-color); border-radius: .75rem; }
+  .settings summary { font-weight: 600; cursor: pointer; }
+  .settings .section + .section { border-top: 1px solid var(--bs-border-color-translucent); margin-top: 1rem; padding-top: 1rem; }
+  @media (min-width: 768px) {
+    .source-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+    .history-tools { grid-template-columns: minmax(0, 1fr) auto auto; }
+  }
   /* 操作区吸在底部：手机上表单长，不用滚回去找按钮。
      内边距加上安全区，免得被 iPhone 的横条盖住。 */
   .actions {
@@ -47,153 +69,148 @@
     border-radius: 0 0 1rem 1rem;
     padding: .65rem .75rem calc(.65rem + env(safe-area-inset-bottom));
   }
+  .actions .btn { min-height: 2.75rem; }
+  #copied { min-height: 1.2em; }
   footer { font-size: .8rem; color: var(--bs-secondary-color); }
   /* iOS 会在字体小于 16px 的输入框获得焦点时把整个页面放大 */
-  @media (max-width: 575.98px) {
-    .container.app { padding: .75rem .65rem calc(.75rem + env(safe-area-inset-bottom)) !important; }
+  @media (max-width: 767.98px) {
+    html { scroll-padding-bottom: calc(5.5rem + env(safe-area-inset-bottom)); }
+    .container.app { padding: .75rem .65rem !important; }
     .brand { font-size: 1.15rem !important; }
-    .brand small { font-size: .85rem !important; }
-    .section + .section { margin-top: .8rem; padding-top: .8rem; }
-    .row.g-3 { --bs-gutter-y: .7rem; }
-    .form-label { font-size: .8rem; }
-    .hint { font-size: .74rem; line-height: 1.35; }
-    .form-control, .form-select, textarea { font-size: 1rem; }
-    .card-body { padding: .8rem; }
-    #inputText { min-height: 92px; }
-    #outputText { min-height: 48px; }
-    .btn-group .btn { padding: .55rem .35rem; }
-    .form-switch + .form-switch { margin-top: .45rem !important; }
-    .actions .btn { white-space: nowrap; padding-left: .35rem; padding-right: .35rem; }
-    footer { margin-top: .7rem !important; }
+    .card-body, .source-panel { padding: .75rem; }
+    .source-grid { gap: .75rem; }
+    .history-tools { grid-template-columns: 1fr 1fr; }
+    #histSearch { grid-column: 1 / -1; }
+    .form-control, .form-select { font-size: 1rem; }
+    .actions .btn { font-size: .875rem; padding-inline: .25rem; }
   }
 </style>
 </head>
 <body>
 <div class="container app py-4">
 
-  <div class="d-flex align-items-baseline justify-content-between mb-3">
-    <div class="brand-lockup"><span class="cat-logo" role="img" aria-label="像素猫"></span><div class="brand fs-4">zjumihomo <small class="fs-6">订阅转换</small></div></div>
-    <span class="hint">mihomo</span>
-  </div>
+  <header class="brand-lockup mb-3">
+    <span class="cat-logo" aria-hidden="true"></span>
+    <h1 class="brand fs-4 mb-0">zjumihomo <small class="fs-6">订阅转换</small></h1>
+  </header>
 
-  <div class="card shadow-sm">
-    <div class="card-body">
+  <main class="card shadow-sm">
+    <div class="card-body p-md-4">
+      <div class="source-grid">
+        <section class="source-panel" aria-labelledby="inputHeading">
+          <h2 id="inputHeading" class="panel-title mb-2"><label for="inputText">添加订阅或节点</label></h2>
+          <textarea id="inputText" class="form-control" rows="4" aria-describedby="inputHint"
+            spellcheck="false" autocapitalize="off" placeholder="粘贴订阅链接、节点链接或 Base64 订阅"></textarea>
+          <p id="inputHint" class="hint mt-2 mb-3">多条内容用换行或 | 分隔，生成链接时自动保存。</p>
+          <button id="histSave" class="btn btn-sm btn-outline-primary" type="button" onclick="histSaveInput()">加入历史</button>
+        </section>
 
-      <div class="section">
-        <div class="d-flex align-items-center justify-content-between gap-2 mb-1">
-          <label for="inputText" class="form-label mb-0">订阅链接 / 节点</label>
-          <button id="histSave" class="btn btn-sm btn-outline-primary flex-shrink-0" type="button" onclick="histSaveInput()">保存到历史</button>
-        </div>
-        <textarea id="inputText" class="form-control" rows="4" aria-describedby="inputHint" autofocus
-          placeholder="粘贴订阅链接、base64 订阅内容，或节点链接"></textarea>
-        <div id="inputHint" class="hint mt-1">支持 ss / ssr / vmess / trojan / vless / hysteria / hysteria2；多个每行一个，也可用 | 分隔。生成时新内容会自动收进历史。</div>
-      </div>
-
-      <div class="section">
-        <div class="d-flex align-items-center justify-content-between gap-2 mb-1 flex-wrap">
-          <div class="form-label mb-0">历史记录 <span id="histCount" class="hint"></span></div>
-          <div class="btn-group btn-group-sm flex-shrink-0">
-            <button id="histToggle" class="btn btn-outline-secondary" type="button" onclick="histToggleAll()">全选</button>
-            <button class="btn btn-outline-secondary" type="button" onclick="histClear()">清空</button>
+        <section class="source-panel" aria-labelledby="historyHeading">
+          <div class="d-flex align-items-baseline justify-content-between gap-2">
+            <h2 id="historyHeading" class="panel-title" tabindex="-1">历史记录</h2>
+            <span id="histCount" class="hint" role="status"></span>
           </div>
-        </div>
-        <div id="histList" class="hist-list"></div>
-        <div id="histEmpty" class="hint">还没有历史记录，导入后的订阅和节点会保存在本机浏览器里。</div>
-        <div class="hint mt-1">勾选的条目会和输入框一起转换；数据只存在本机，清缓存或换浏览器后需重新导入。</div>
-      </div>
-
-      <div class="section">
-        <div class="row g-3">
-          <div class="col-12">
-            <label for="emoji" class="form-label">节点 Emoji</label>
-            <select id="emoji" class="form-select">
-              <option value="1" selected>保留 Emoji，台湾旗帜替换为中国大陆旗帜</option>
-              <option value="0">移除全部 Emoji</option>
-              <option value="2">保留所有 Emoji</option>
-            </select>
-          </div>
-        </div>
-      </div>
-
-      <div class="section">
-        <div class="row g-3">
-          <div class="col-12 col-sm-7">
-            <label for="rules" class="form-label">分流规则</label>
-            <select id="rules" class="form-select">
-              <option value="builtin" selected>内置规则（离线可用）</option>
-              <option value="mini">ACL4SSR Mini（约 3400 条）</option>
-              <option value="mini_adblock">ACL4SSR Mini + 去广告</option>
-              <option value="mini_multi">ACL4SSR Mini 多模式</option>
-              <option value="mini_multicountry">ACL4SSR Mini 多国家</option>
-              <option value="full">ACL4SSR Full（约 9500 条）</option>
-              <option value="full_adblock">ACL4SSR Full + 去广告</option>
-              <option value="full_netflix">ACL4SSR Full + 奈飞</option>
-            </select>
-          </div>
-          <div class="col-12 col-sm-5">
-            <label for="dns" class="form-label">DNS</label>
-            <select id="dns" class="form-select">
-              <option value="1" selected>启用（fake-ip）</option>
-              <option value="2">仅监听</option>
-              <option value="0">禁用</option>
-            </select>
-          </div>
-        </div>
-      </div>
-
-      <div class="section">
-        <div class="row g-3">
-          <div class="col-12 col-sm-6">
-            <div class="form-label">UDP 代理</div>
-            <div class="btn-group w-100" role="group">
-              <input type="radio" class="btn-check" name="udp" id="udp2" value="2" checked>
-              <label class="btn btn-outline-secondary" for="udp2">默认</label>
-              <input type="radio" class="btn-check" name="udp" id="udp1" value="1">
-              <label class="btn btn-outline-secondary" for="udp1">启用</label>
-              <input type="radio" class="btn-check" name="udp" id="udp0" value="0">
-              <label class="btn btn-outline-secondary" for="udp0">禁用</label>
+          <p class="hint mt-2 mb-2">勾选要合并的订阅和节点。历史仅保存在此浏览器。</p>
+          <div id="histControls" hidden>
+            <div class="history-tools">
+              <input id="histSearch" type="search" class="form-control form-control-sm" aria-label="搜索历史" placeholder="搜索名称或协议" autocomplete="off">
+              <button id="histToggle" class="btn btn-sm btn-outline-secondary" type="button" onclick="histToggleAll()">全选</button>
+              <button class="btn btn-sm btn-outline-secondary" type="button" onclick="histClear()">清空历史</button>
             </div>
+            <ul id="histList" class="hist-list" aria-label="已保存的订阅和节点"></ul>
+            <p id="histNoResults" class="hint history-message" role="status" hidden>没有匹配的历史记录。</p>
           </div>
-          <div class="col-12 col-sm-6">
-            <div class="form-label">TCP Fast Open</div>
-            <div class="btn-group w-100" role="group">
-              <input type="radio" class="btn-check" name="tfo" id="tfo2" value="2" checked>
-              <label class="btn btn-outline-secondary" for="tfo2">默认</label>
-              <input type="radio" class="btn-check" name="tfo" id="tfo1" value="1">
-              <label class="btn btn-outline-secondary" for="tfo1">启用</label>
-              <input type="radio" class="btn-check" name="tfo" id="tfo0" value="0">
-              <label class="btn btn-outline-secondary" for="tfo0">禁用</label>
+          <p id="histEmpty" class="hint history-message">生成链接或点击「加入历史」后，条目会出现在这里。</p>
+          <p id="storageNotice" class="hint text-danger-emphasis mt-2 mb-0" role="status" hidden>浏览器暂时无法保存历史，更改只保留在此页面。</p>
+        </section>
+      </div>
+
+      <details class="settings">
+        <summary>转换设置</summary>
+        <div class="section mt-3">
+          <div class="row g-3">
+            <div class="col-12 col-sm-7">
+              <label for="rules" class="form-label">分流规则</label>
+              <select id="rules" class="form-select">
+                <option value="builtin" selected>内置规则（离线可用）</option>
+                <option value="mini">ACL4SSR Mini（约 3400 条）</option>
+                <option value="mini_adblock">ACL4SSR Mini + 去广告</option>
+                <option value="mini_multi">ACL4SSR Mini 多模式</option>
+                <option value="mini_multicountry">ACL4SSR Mini 多国家</option>
+                <option value="full">ACL4SSR Full（约 9500 条）</option>
+                <option value="full_adblock">ACL4SSR Full + 去广告</option>
+                <option value="full_netflix">ACL4SSR Full + 奈飞</option>
+              </select>
+            </div>
+            <div class="col-12 col-sm-5">
+              <label for="dns" class="form-label">DNS</label>
+              <select id="dns" class="form-select">
+                <option value="1" selected>启用（fake-ip）</option>
+                <option value="2">仅监听</option>
+                <option value="0">禁用</option>
+              </select>
+            </div>
+            <div class="col-12">
+              <label for="emoji" class="form-label">节点 Emoji</label>
+              <select id="emoji" class="form-select">
+                <option value="1" selected>保留 Emoji，台湾旗帜替换为中国大陆旗帜</option>
+                <option value="0">移除全部 Emoji</option>
+                <option value="2">保留所有 Emoji</option>
+              </select>
             </div>
           </div>
         </div>
-      </div>
 
-      <div class="section">
-        <div class="form-check form-switch">
-          <input class="form-check-input" type="checkbox" id="ovr" checked>
-          <label class="form-check-label" for="ovr">
-            校园网覆写
-            <span class="hint d-block">ZJUconnect 节点 + 校园网策略组 + 校内 DNS</span>
-          </label>
+        <div class="section">
+          <div class="row g-3">
+            <div class="col-12 col-sm-6">
+              <div id="udpLabel" class="form-label">UDP 代理</div>
+              <div class="btn-group w-100" role="group" aria-labelledby="udpLabel">
+                <input type="radio" class="btn-check" name="udp" id="udp2" value="2" checked>
+                <label class="btn btn-outline-secondary" for="udp2">默认</label>
+                <input type="radio" class="btn-check" name="udp" id="udp1" value="1">
+                <label class="btn btn-outline-secondary" for="udp1">启用</label>
+                <input type="radio" class="btn-check" name="udp" id="udp0" value="0">
+                <label class="btn btn-outline-secondary" for="udp0">禁用</label>
+              </div>
+            </div>
+            <div class="col-12 col-sm-6">
+              <div id="tfoLabel" class="form-label">TCP Fast Open</div>
+              <div class="btn-group w-100" role="group" aria-labelledby="tfoLabel">
+                <input type="radio" class="btn-check" name="tfo" id="tfo2" value="2" checked>
+                <label class="btn btn-outline-secondary" for="tfo2">默认</label>
+                <input type="radio" class="btn-check" name="tfo" id="tfo1" value="1">
+                <label class="btn btn-outline-secondary" for="tfo1">启用</label>
+                <input type="radio" class="btn-check" name="tfo" id="tfo0" value="0">
+                <label class="btn btn-outline-secondary" for="tfo0">禁用</label>
+              </div>
+            </div>
+          </div>
         </div>
-        <div class="form-check form-switch mt-3">
-          <input class="form-check-input" type="checkbox" id="lm" onchange="syncDisabled()">
-          <label class="form-check-label" for="lm">仅输出节点列表</label>
-        </div>
-        <div class="form-check form-switch mt-3">
-          <input class="form-check-input" type="checkbox" id="relay" onchange="syncDisabled()">
-          <label class="form-check-label" for="relay">
-            经 api.v1.mk 获取节点
-            <span class="hint d-block">仅借 api.v1.mk 拉取节点，规则、DNS 和覆写仍使用本项目配置</span>
-          </label>
-        </div>
-      </div>
 
-      <div class="section">
-        <label for="outputText" class="form-label">生成结果</label>
-        <textarea id="outputText" class="form-control out" rows="2" readonly
-          placeholder="生成后会显示在这里"></textarea>
-      </div>
+        <div class="section">
+          <div class="form-check form-switch">
+            <input class="form-check-input" type="checkbox" id="ovr" checked>
+            <label class="form-check-label" for="ovr">
+              校园网覆写
+              <span class="hint d-block">ZJUconnect 节点 + 校园网策略组 + 校内 DNS</span>
+            </label>
+          </div>
+          <div class="form-check form-switch mt-3">
+            <input class="form-check-input" type="checkbox" id="lm" onchange="syncDisabled()">
+            <label class="form-check-label" for="lm">仅输出节点列表</label>
+          </div>
+          <div class="form-check form-switch mt-3">
+            <input class="form-check-input" type="checkbox" id="relay" onchange="syncDisabled()">
+            <label class="form-check-label" for="relay">经 api.v1.mk 获取节点</label>
+          </div>
+        </div>
+      </details>
+
+      <section id="outputPanel" class="mt-3" hidden>
+        <label for="outputText" class="panel-title d-block mb-2">订阅链接</label>
+        <textarea id="outputText" class="form-control out" rows="2" spellcheck="false" readonly></textarea>
+      </section>
 
     </div>
 
@@ -203,15 +220,15 @@
           <button id="generateBtn" class="btn btn-primary w-100" type="button" onclick="processText()">生成订阅链接</button>
         </div>
         <div class="col-3 col-sm-4">
-          <button class="btn btn-success w-100" type="button" onclick="importToClash()">导入</button>
+          <button class="btn btn-outline-primary w-100" type="button" onclick="importToClash()">导入</button>
         </div>
         <div class="col-3 col-sm-3">
-          <button class="btn btn-outline-secondary w-100" type="button" onclick="copyOut()">复制</button>
+          <button id="copyBtn" class="btn btn-outline-secondary w-100" type="button" onclick="copyOut()" disabled>复制</button>
         </div>
       </div>
-      <div id="copied" class="hint mt-1"></div>
+      <div id="copied" class="hint mt-1" role="status"></div>
     </div>
-  </div>
+  </main>
 
   <footer class="text-center mt-3">
     <a href="https://github.com/macanine/zjumihomo-converter" class="text-decoration-none">源码</a>
@@ -250,16 +267,14 @@ function histLoad() {
 }
 
 function histPersist() {
+  var notice = document.getElementById('storageNotice');
   try {
     localStorage.setItem(HIST_KEY, JSON.stringify(histItems));
+    notice.hidden = true;
+    return true;
   } catch (e) {
-    // 配额满时先丢最旧的未勾选记录，别让保存直接失败
-    while (histItems.length) {
-      var i = histItems.findIndex(function (x) { return !x.selected; });
-      if (i < 0) break;
-      histItems.splice(i, 1);
-    }
-    try { localStorage.setItem(HIST_KEY, JSON.stringify(histItems)); } catch (e2) {}
+    notice.hidden = false;
+    return false;
   }
 }
 
@@ -353,14 +368,17 @@ function histAdd(texts) {
     histItems.push({ id: newId(), text: t, kind: kind, label: labelOf(t, kind), selected: true });
     added++;
   });
+  // 控制存量，超限时优先丢未勾选的旧条目
   while (histItems.length > HIST_MAX) {
     var j = histItems.findIndex(function (x) { return !x.selected; });
     if (j < 0) { break; }
     histItems.splice(j, 1);
   }
-  histPersist();
+  var saved = histPersist();
+  document.getElementById('histSearch').value = '';
   histRender();
-  return added;
+  document.getElementById('histList').scrollTop = 0;
+  return { added: added, saved: saved };
 }
 
 function histUpdateCount() {
@@ -368,28 +386,42 @@ function histUpdateCount() {
   histItems.forEach(function (x) { if (x.selected) { n++; } });
   document.getElementById('histCount').textContent = histItems.length ? ('已选 ' + n + ' / ' + histItems.length) : '';
   var all = document.getElementById('histToggle');
-  all.textContent = histItems.length && n === histItems.length ? '全不选' : '全选';
-  all.disabled = !histItems.length;
+  all.textContent = n === histItems.length ? '取消全选' : '全选历史';
+}
+
+function histFilter() {
+  var query = document.getElementById('histSearch').value.trim().toLowerCase();
+  var list = document.getElementById('histList');
+  var matches = 0;
+  for (var row of list.children) {
+    row.hidden = !row.querySelector('label').textContent.toLowerCase().includes(query);
+    if (!row.hidden) { matches++; }
+  }
+  list.hidden = !matches;
+  document.getElementById('histNoResults').hidden = matches > 0 || !histItems.length;
 }
 
 function histRender() {
   var box = document.getElementById('histList');
-  document.getElementById('histEmpty').hidden = histItems.length > 0;
-  if (!histItems.length) { box.innerHTML = ''; histUpdateCount(); return; }
+  document.getElementById('histControls').hidden = !histItems.length;
+  document.getElementById('histEmpty').hidden = !!histItems.length;
   var html = '';
   // 新的排最上面，方便接着用刚导入的条目
   for (var i = histItems.length - 1; i >= 0; i--) {
     var it = histItems[i];
     var kindText = it.kind === 'sub' ? '订阅' : it.kind === 'node' ? '节点' : '其他';
-    var kindCls = it.kind === 'sub' ? 'text-bg-secondary' : it.kind === 'node' ? 'text-bg-primary' : 'text-bg-warning';
-    html += '<div class="hist-item">' +
-      '<input class="form-check-input" type="checkbox" data-id="' + esc(it.id) + '"' + (it.selected ? ' checked' : '') + ' aria-label="选择此条">' +
-      '<span class="badge hist-kind ' + kindCls + '">' + kindText + '</span>' +
-      '<span class="hist-label">' + esc(it.label || it.text) + '</span>' +
-      '<button type="button" class="btn-close" data-del="' + esc(it.id) + '" aria-label="删除"></button>' +
-      '</div>';
+    var name = esc(it.label || '未命名条目');
+    html += '<li class="hist-item">' +
+      '<label class="hist-choice">' +
+      '<input class="form-check-input" type="checkbox" data-id="' + esc(it.id) + '"' + (it.selected ? ' checked' : '') + '>' +
+      '<span class="hist-kind">' + kindText + '</span>' +
+      '<span class="hist-label" title="' + name + '">' + name + '</span>' +
+      '</label>' +
+      '<button type="button" class="btn btn-sm hist-remove" data-del="' + esc(it.id) + '" aria-label="删除 ' + name + '">×</button>' +
+      '</li>';
   }
   box.innerHTML = html;
+  histFilter();
   histUpdateCount();
 }
 
@@ -397,16 +429,21 @@ function histToggleAll() {
   var all = histItems.every(function (x) { return x.selected; });
   histItems.forEach(function (x) { x.selected = !all; });
   histPersist();
-  histRender();
+  document.querySelectorAll('#histList input').forEach(function (el) { el.checked = !all; });
+  histUpdateCount();
+  invalidateOutput();
 }
 
 function histClear() {
   if (!histItems.length) { return; }
   if (!window.confirm('清空全部历史记录？此操作不可恢复。')) { return; }
   histItems = [];
-  histPersist();
+  var saved = histPersist();
+  document.getElementById('histSearch').value = '';
   histRender();
-  document.getElementById('copied').textContent = '历史记录已清空';
+  invalidateOutput();
+  document.getElementById('historyHeading').focus();
+  document.getElementById('copied').textContent = saved ? '历史记录已清空' : '已清空当前页面的历史记录';
 }
 
 function histSaveInput() {
@@ -418,10 +455,15 @@ function histSaveInput() {
     el.focus();
     return;
   }
-  var n = histAdd(parts);
-  el.value = '';
-  histSyncDraft();
-  tip.textContent = n ? ('已保存 ' + n + ' 条到历史') : '这些内容已经在历史里了';
+  var result = histAdd(parts);
+  if (result.saved) {
+    el.value = '';
+    histSyncDraft();
+  }
+  invalidateOutput();
+  tip.textContent = result.saved
+    ? (result.added ? '已加入 ' + result.added + ' 条' : '已勾选已有条目')
+    : '已加入当前组合';
 }
 
 // 勾选的条目 + 输入框里尚未入库的内容；同一份内容只保留一次
@@ -429,8 +471,7 @@ function collectedInput() {
   var parts = [];
   histItems.forEach(function (x) { if (x.selected) { parts.push(x.text); } });
   splitInput(document.getElementById('inputText').value).forEach(function (t) { parts.push(t); });
-  var seen = {};
-  return parts.filter(function (t) { return seen[t] ? false : (seen[t] = true); });
+  return Array.from(new Set(parts));
 }
 
 function syncDisabled() {
@@ -445,32 +486,38 @@ function syncDisabled() {
   });
 }
 
-function processText() {
-  var a, js = {};
-  var tip = document.getElementById('copied');
-  var button = document.getElementById('generateBtn');
+function invalidateOutput() {
+  var output = document.getElementById('outputText');
+  if (!output.value) { return; }
+  output.value = '';
+  document.getElementById('outputPanel').hidden = true;
+  document.getElementById('copyBtn').disabled = true;
+  document.getElementById('copied').textContent = '内容已更新，请重新生成链接';
+}
 
-  // 输入框里的新内容先收进历史，之后勾选项就是组合的唯一来源；
-  // 只有全部条目都能识别时才清空，避免把不认识的文本弄丢。
-  var fresh = splitInput(document.getElementById('inputText').value);
+function processText() {
+  var js = {};
+  var tip = document.getElementById('copied');
+  var input = document.getElementById('inputText');
+
+  // 确认写入历史后再清空输入，避免用户丢失草稿。
+  var fresh = splitInput(input.value);
   var usable = fresh.filter(function (t) { return classify(t) !== 'other'; });
   if (usable.length) {
-    histAdd(usable);
-    if (usable.length === fresh.length) {
-      document.getElementById('inputText').value = '';
+    var result = histAdd(usable);
+    if (result.saved && usable.length === fresh.length) {
+      input.value = '';
       histSyncDraft();
     }
   }
 
-  a = collectedInput();
-  if (!a.length) {
-    tip.textContent = '请勾选历史记录，或粘贴订阅链接 / 节点';
-    document.getElementById('inputText').focus();
-    return;
+  var sources = collectedInput();
+  if (!sources.length) {
+    tip.textContent = '请勾选历史条目，或粘贴订阅链接、节点';
+    input.focus();
+    return false;
   }
-  button.disabled = true;
-  button.textContent = '已生成';
-  js.url = a.join('|');
+  js.url = sources.join('|');
   js.target = 'clash';
   js.emoji = document.getElementById('emoji').value;
 
@@ -509,21 +556,22 @@ function processText() {
 
   document.getElementById('outputText').value =
     __SUB_URL__ + new URLSearchParams(js).toString();
-  tip.textContent = '链接已生成，可复制或一键导入';
-  window.setTimeout(function () { button.disabled = false; button.textContent = '生成订阅链接'; }, 900);
+  document.getElementById('outputPanel').hidden = false;
+  document.getElementById('copyBtn').disabled = false;
+  tip.textContent = '已生成链接，包含 ' + sources.length + ' 条来源';
+  return true;
 }
 
 // 唤起本机 Clash 客户端导入订阅。clash://install-config?url= 是 Clash Verge、
 // ClashX、Mihomo Party 等客户端通用的一键导入协议。url 必须放在最后：
 // Clash Verge 把 url= 之后的整串都当成订阅地址。
 function importToClash() {
-  processText();
+  if (!processText()) { return; }
   var el = document.getElementById('outputText');
   var tip = document.getElementById('copied');
-  if (!el.value) { return; }
   try {
     location.href = 'clash://install-config?url=' + encodeURIComponent(el.value);
-    tip.textContent = '已唤起 Clash，没反应就复制链接手动导入';
+    tip.textContent = '已请求打开 Clash，也可复制链接手动导入';
   } catch (e) {
     tip.textContent = '未能唤起 Clash，请复制链接手动导入';
   }
@@ -532,12 +580,19 @@ function importToClash() {
 function copyOut() {
   var el = document.getElementById('outputText');
   if (!el.value) { return; }
-  var done = function () { document.getElementById('copied').textContent = '已复制到剪贴板'; };
-  if (navigator.clipboard) {
-    navigator.clipboard.writeText(el.value).then(done, function () { el.select(); });
-  } else {
+  var value = el.value;
+  var tip = document.getElementById('copied');
+  var done = function () { if (el.value === value) { tip.textContent = '已复制链接'; } };
+  var manual = function () {
+    if (el.value !== value) { return; }
+    el.focus();
     el.select();
-    try { document.execCommand('copy'); done(); } catch (e) {}
+    tip.textContent = '链接已选中，请手动复制';
+  };
+  if (navigator.clipboard) {
+    navigator.clipboard.writeText(value).then(done, manual);
+  } else {
+    manual();
   }
 }
 
@@ -547,7 +602,12 @@ document.getElementById('inputText').addEventListener('keydown', function (event
     processText();
   }
 });
-document.getElementById('inputText').addEventListener('input', histSyncDraft);
+document.getElementById('inputText').addEventListener('input', function () {
+  histSyncDraft();
+  invalidateOutput();
+});
+document.getElementById('histSearch').addEventListener('input', histFilter);
+document.querySelector('.settings').addEventListener('change', invalidateOutput);
 
 document.getElementById('histList').addEventListener('change', function (event) {
   var cb = event.target.closest('input[type=checkbox]');
@@ -556,15 +616,27 @@ document.getElementById('histList').addEventListener('change', function (event) 
   histItems.forEach(function (x) { if (x.id === id) { x.selected = cb.checked; } });
   histPersist();
   histUpdateCount();
+  invalidateOutput();
 });
 
 document.getElementById('histList').addEventListener('click', function (event) {
   var btn = event.target.closest('button[data-del]');
   if (!btn) { return; }
-  var id = btn.getAttribute('data-del');
-  histItems = histItems.filter(function (x) { return x.id !== id; });
+  var row = btn.closest('li');
+  var visible = Array.from(row.parentElement.children).filter(function (item) { return !item.hidden; });
+  var index = visible.indexOf(row);
+  var next = visible[index + 1] || visible[index - 1];
+  histItems = histItems.filter(function (x) { return x.id !== btn.dataset.del; });
   histPersist();
-  histRender();
+  row.remove();
+  if (histItems.length) {
+    histFilter();
+    histUpdateCount();
+  } else {
+    histRender();
+  }
+  (next ? next.querySelector('button') : document.getElementById('historyHeading')).focus();
+  invalidateOutput();
 });
 
 histLoad();
