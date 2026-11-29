@@ -28,6 +28,16 @@
   .section + .section { border-top: 1px solid var(--bs-border-color-translucent); margin-top: 1rem; padding-top: 1rem; }
   textarea { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .82rem; }
   .out { background: var(--bs-tertiary-bg); }
+  /* 历史记录：条目多时内部滚动，别把整页撑长 */
+  .hist-list { max-height: 12.5rem; overflow-y: auto; border: 1px solid var(--bs-border-color); border-radius: .5rem; }
+  .hist-list:empty { display: none; }
+  .hist-item { display: flex; align-items: center; gap: .5rem; padding: .4rem .55rem; }
+  .hist-item + .hist-item { border-top: 1px solid var(--bs-border-color-translucent); }
+  .hist-item .form-check-input { flex-shrink: 0; margin: 0; }
+  .hist-kind { flex-shrink: 0; font-weight: 400; }
+  .hist-label { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .82rem; }
+  .hist-item .btn-close { flex-shrink: 0; padding: .3rem; }
+  #histToggle[disabled] { opacity: .5; }
   /* 操作区吸在底部：手机上表单长，不用滚回去找按钮。
      内边距加上安全区，免得被 iPhone 的横条盖住。 */
   .actions {
@@ -70,10 +80,26 @@
     <div class="card-body">
 
       <div class="section">
-        <label for="inputText" class="form-label">订阅链接</label>
+        <div class="d-flex align-items-center justify-content-between gap-2 mb-1">
+          <label for="inputText" class="form-label mb-0">订阅链接 / 节点</label>
+          <button id="histSave" class="btn btn-sm btn-outline-primary flex-shrink-0" type="button" onclick="histSaveInput()">保存到历史</button>
+        </div>
         <textarea id="inputText" class="form-control" rows="4" aria-describedby="inputHint" autofocus
           placeholder="粘贴订阅链接、base64 订阅内容，或节点链接"></textarea>
-        <div id="inputHint" class="hint mt-1">支持 ss / ssr / vmess / trojan / vless / hysteria / hysteria2；多个每行一个，也可用 | 分隔</div>
+        <div id="inputHint" class="hint mt-1">支持 ss / ssr / vmess / trojan / vless / hysteria / hysteria2；多个每行一个，也可用 | 分隔。生成时新内容会自动收进历史。</div>
+      </div>
+
+      <div class="section">
+        <div class="d-flex align-items-center justify-content-between gap-2 mb-1 flex-wrap">
+          <div class="form-label mb-0">历史记录 <span id="histCount" class="hint"></span></div>
+          <div class="btn-group btn-group-sm flex-shrink-0">
+            <button id="histToggle" class="btn btn-outline-secondary" type="button" onclick="histToggleAll()">全选</button>
+            <button class="btn btn-outline-secondary" type="button" onclick="histClear()">清空</button>
+          </div>
+        </div>
+        <div id="histList" class="hist-list"></div>
+        <div id="histEmpty" class="hint">还没有历史记录，导入后的订阅和节点会保存在本机浏览器里。</div>
+        <div class="hint mt-1">勾选的条目会和输入框一起转换；数据只存在本机，清缓存或换浏览器后需重新导入。</div>
       </div>
 
       <div class="section">
@@ -194,7 +220,219 @@
 </div>
 
 <script>
-// 仅输出列表或经 api.v1.mk 获取节点时，规则等选项仍由本项目处理；只有列表模式会置灰它们
+// ── 历史记录 ──
+// 订阅和单条节点都存在本机 localStorage；勾选的条目与输入框内容一起拼进 url 参数。
+// 转换端本来就按 | / 换行拆开逐条解析，所以这里只负责组合，不用改后端。
+var HIST_KEY = 'zju.sub.history.v1';
+var DRAFT_KEY = 'zju.sub.draft.v1';
+var HIST_MAX = 500;
+var histItems = [];
+
+function esc(s) {
+  return String(s).replace(/[&<>"']/g, function (c) {
+    return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+  });
+}
+
+function newId() {
+  return Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+}
+
+function histLoad() {
+  try {
+    var a = JSON.parse(localStorage.getItem(HIST_KEY) || '[]');
+    histItems = Array.isArray(a) ? a.filter(function (x) {
+      return x && typeof x.text === 'string' && x.text;
+    }) : [];
+  } catch (e) {
+    histItems = [];
+  }
+}
+
+function histPersist() {
+  try {
+    localStorage.setItem(HIST_KEY, JSON.stringify(histItems));
+  } catch (e) {
+    // 配额满时先丢最旧的未勾选记录，别让保存直接失败
+    while (histItems.length) {
+      var i = histItems.findIndex(function (x) { return !x.selected; });
+      if (i < 0) break;
+      histItems.splice(i, 1);
+    }
+    try { localStorage.setItem(HIST_KEY, JSON.stringify(histItems)); } catch (e2) {}
+  }
+}
+
+function histSyncDraft() {
+  try { localStorage.setItem(DRAFT_KEY, document.getElementById('inputText').value); } catch (e) {}
+}
+
+var NODE_PROTOS = ['ss', 'ssr', 'vmess', 'vless', 'trojan', 'hysteria', 'hysteria2', 'hy2', 'tuic', 'wireguard'];
+
+function schemeOf(s) {
+  var m = /^([a-z0-9+.\-]+):\/\//i.exec(s);
+  return m ? m[1].toLowerCase() : '';
+}
+
+function b64decode(s) {
+  try {
+    var t = s.replace(/-/g, '+').replace(/_/g, '/');
+    while (t.length % 4) { t += '='; }
+    return atob(t);
+  } catch (e) {
+    return null;
+  }
+}
+
+function classify(text) {
+  var t = text.trim();
+  if (/^https?:\/\//i.test(t)) { return 'sub'; }
+  var p = schemeOf(t);
+  if (p && NODE_PROTOS.indexOf(p) >= 0) { return 'node'; }
+  // 整段 base64 是订阅内容，不能当成节点
+  if (/^[A-Za-z0-9+/=\s]+$/.test(t) && t.replace(/\s/g, '').length >= 32) { return 'sub'; }
+  return p ? 'node' : 'other';
+}
+
+function labelOf(text, kind) {
+  var t = text.trim();
+  var p = schemeOf(t);
+  if (kind === 'sub') {
+    if (/^https?:\/\//i.test(t)) {
+      try {
+        var u = new URL(t);
+        var path = u.pathname && u.pathname !== '/' ? u.pathname.replace(/\/+$/, '') : '';
+        return u.hostname + path;
+      } catch (e) {}
+    }
+    return 'base64 订阅 · ' + t.replace(/\s/g, '').slice(0, 16) + '…';
+  }
+  // vmess 的名字在 base64 的 JSON 里，其余协议在 #fragment
+  if (p === 'vmess') {
+    try {
+      var body = t.slice(t.indexOf('://') + 3).split('#')[0];
+      var v = JSON.parse(b64decode(body) || 'null');
+      if (v && (v.ps || v.add)) { return 'vmess · ' + (v.ps || v.add); }
+    } catch (e) {}
+  }
+  var hash = t.indexOf('#');
+  if (hash >= 0) {
+    var name = t.slice(hash + 1);
+    try { name = decodeURIComponent(name); } catch (e) {}
+    if (name) { return p + ' · ' + name; }
+  }
+  var m = /(?:@|\/\/)([^\/?#]+)/.exec(t);
+  return p + (m ? ' · ' + m[1] : ' · ' + t.slice(0, 24));
+}
+
+function splitInput(text) {
+  var s = (text || '').trim();
+  if (!s) { return []; }
+  // 整段 base64 的内部换行属于内容，不能按行拆碎
+  if (s.indexOf('://') < 0 && /^[A-Za-z0-9+/=\s]+$/.test(s) && s.replace(/\s/g, '').length >= 32) {
+    return [s.replace(/\s+/g, '')];
+  }
+  return s.split(/[\r\n|]+/).map(function (x) { return x.trim(); }).filter(Boolean);
+}
+
+function histAdd(texts) {
+  var added = 0;
+  texts.forEach(function (t) {
+    t = t.trim();
+    if (!t) { return; }
+    var exist = null;
+    for (var i = 0; i < histItems.length; i++) {
+      if (histItems[i].text === t) { exist = histItems[i]; break; }
+    }
+    if (exist) {
+      // 重新导入同一条时恢复勾选，避免看起来“没反应”
+      exist.selected = true;
+      return;
+    }
+    var kind = classify(t);
+    histItems.push({ id: newId(), text: t, kind: kind, label: labelOf(t, kind), selected: true });
+    added++;
+  });
+  while (histItems.length > HIST_MAX) {
+    var j = histItems.findIndex(function (x) { return !x.selected; });
+    if (j < 0) { break; }
+    histItems.splice(j, 1);
+  }
+  histPersist();
+  histRender();
+  return added;
+}
+
+function histUpdateCount() {
+  var n = 0;
+  histItems.forEach(function (x) { if (x.selected) { n++; } });
+  document.getElementById('histCount').textContent = histItems.length ? ('已选 ' + n + ' / ' + histItems.length) : '';
+  var all = document.getElementById('histToggle');
+  all.textContent = histItems.length && n === histItems.length ? '全不选' : '全选';
+  all.disabled = !histItems.length;
+}
+
+function histRender() {
+  var box = document.getElementById('histList');
+  document.getElementById('histEmpty').hidden = histItems.length > 0;
+  if (!histItems.length) { box.innerHTML = ''; histUpdateCount(); return; }
+  var html = '';
+  // 新的排最上面，方便接着用刚导入的条目
+  for (var i = histItems.length - 1; i >= 0; i--) {
+    var it = histItems[i];
+    var kindText = it.kind === 'sub' ? '订阅' : it.kind === 'node' ? '节点' : '其他';
+    var kindCls = it.kind === 'sub' ? 'text-bg-secondary' : it.kind === 'node' ? 'text-bg-primary' : 'text-bg-warning';
+    html += '<div class="hist-item">' +
+      '<input class="form-check-input" type="checkbox" data-id="' + esc(it.id) + '"' + (it.selected ? ' checked' : '') + ' aria-label="选择此条">' +
+      '<span class="badge hist-kind ' + kindCls + '">' + kindText + '</span>' +
+      '<span class="hist-label">' + esc(it.label || it.text) + '</span>' +
+      '<button type="button" class="btn-close" data-del="' + esc(it.id) + '" aria-label="删除"></button>' +
+      '</div>';
+  }
+  box.innerHTML = html;
+  histUpdateCount();
+}
+
+function histToggleAll() {
+  var all = histItems.every(function (x) { return x.selected; });
+  histItems.forEach(function (x) { x.selected = !all; });
+  histPersist();
+  histRender();
+}
+
+function histClear() {
+  if (!histItems.length) { return; }
+  if (!window.confirm('清空全部历史记录？此操作不可恢复。')) { return; }
+  histItems = [];
+  histPersist();
+  histRender();
+  document.getElementById('copied').textContent = '历史记录已清空';
+}
+
+function histSaveInput() {
+  var el = document.getElementById('inputText');
+  var parts = splitInput(el.value);
+  var tip = document.getElementById('copied');
+  if (!parts.length) {
+    tip.textContent = '输入框是空的，先粘贴订阅或节点';
+    el.focus();
+    return;
+  }
+  var n = histAdd(parts);
+  el.value = '';
+  histSyncDraft();
+  tip.textContent = n ? ('已保存 ' + n + ' 条到历史') : '这些内容已经在历史里了';
+}
+
+// 勾选的条目 + 输入框里尚未入库的内容；同一份内容只保留一次
+function collectedInput() {
+  var parts = [];
+  histItems.forEach(function (x) { if (x.selected) { parts.push(x.text); } });
+  splitInput(document.getElementById('inputText').value).forEach(function (t) { parts.push(t); });
+  var seen = {};
+  return parts.filter(function (t) { return seen[t] ? false : (seen[t] = true); });
+}
+
 function syncDisabled() {
   var on = document.getElementById('lm').checked;
   ['rules', 'dns', 'ovr'].forEach(function (id) {
@@ -209,13 +447,30 @@ function syncDisabled() {
 
 function processText() {
   var a, js = {};
-  a = document.getElementById('inputText').value.trim();
   var tip = document.getElementById('copied');
   var button = document.getElementById('generateBtn');
-  if (!a) { tip.textContent = '请先粘贴订阅链接或节点'; document.getElementById('inputText').focus(); return; }
+
+  // 输入框里的新内容先收进历史，之后勾选项就是组合的唯一来源；
+  // 只有全部条目都能识别时才清空，避免把不认识的文本弄丢。
+  var fresh = splitInput(document.getElementById('inputText').value);
+  var usable = fresh.filter(function (t) { return classify(t) !== 'other'; });
+  if (usable.length) {
+    histAdd(usable);
+    if (usable.length === fresh.length) {
+      document.getElementById('inputText').value = '';
+      histSyncDraft();
+    }
+  }
+
+  a = collectedInput();
+  if (!a.length) {
+    tip.textContent = '请勾选历史记录，或粘贴订阅链接 / 节点';
+    document.getElementById('inputText').focus();
+    return;
+  }
   button.disabled = true;
   button.textContent = '已生成';
-  js.url = a.split('\n').join('|');
+  js.url = a.join('|');
   js.target = 'clash';
   js.emoji = document.getElementById('emoji').value;
 
@@ -292,6 +547,29 @@ document.getElementById('inputText').addEventListener('keydown', function (event
     processText();
   }
 });
+document.getElementById('inputText').addEventListener('input', histSyncDraft);
+
+document.getElementById('histList').addEventListener('change', function (event) {
+  var cb = event.target.closest('input[type=checkbox]');
+  if (!cb) { return; }
+  var id = cb.getAttribute('data-id');
+  histItems.forEach(function (x) { if (x.id === id) { x.selected = cb.checked; } });
+  histPersist();
+  histUpdateCount();
+});
+
+document.getElementById('histList').addEventListener('click', function (event) {
+  var btn = event.target.closest('button[data-del]');
+  if (!btn) { return; }
+  var id = btn.getAttribute('data-del');
+  histItems = histItems.filter(function (x) { return x.id !== id; });
+  histPersist();
+  histRender();
+});
+
+histLoad();
+try { document.getElementById('inputText').value = localStorage.getItem(DRAFT_KEY) || ''; } catch (e) {}
+histRender();
 syncDisabled();
 </script>
 </body>

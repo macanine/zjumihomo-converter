@@ -236,7 +236,12 @@ npm run test:mihomo # 用本机 mihomo 内核校验产出配置，需要网络
 - **移动端优先**：小屏下输入控件字号不低于 16px（iOS 会在更小的字号上放大整个页面），
   操作按钮吸在底部（`.actions`，内边距含安全区），列用 `col-12 col-sm-*` 堆叠。
 - 表单里出现过的元素 id（`inputText` / `rules` / `dns` / `udp` / `tfo` / `ovr` / `lm` /
-  `outputText` / `copied`）被内联脚本按 id 取用，改结构时一起改。
+  `outputText` / `copied` / `histList` / `histCount` / `histToggle` / `histSave` /
+  `histEmpty`）被内联脚本按 id 取用，改结构时一起改。
+- **历史记录只存原文**：订阅链接和节点链接存 `localStorage`（`zju.sub.history.v1`，
+  输入草稿 `zju.sub.draft.v1`），勾选条目与输入框内容用 `|` 拼成 `url` 交给后端；
+  生成时输入框里的新内容自动入库并清空，勾选项才是组合的来源。存量有上限，配额满时
+  先丢未勾选的旧条目。
 
 ## 约定
 

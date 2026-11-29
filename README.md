@@ -28,7 +28,8 @@ npm run dev        # http://127.0.0.1:8788/sub
 https://<域名>/<key>/sub?target=clash&url=<订阅链接>
 ```
 
-访问 `https://<域名>/<key>` 是表单页，填完订阅点「生成订阅链接」即可。点「一键导入」会用
+访问 `https://<域名>/<key>` 是表单页，填完订阅点「生成订阅链接」即可。导入过的订阅和节点
+会保存在本机浏览器里，可以勾选历史条目自由组合，再追加新的节点。点「一键导入」会用
 `clash://install-config?url=...` 唤起本机的 Clash Verge / ClashX / Mihomo Party 等客户端
 （没装或没反应就复制链接手动添加）。
 
