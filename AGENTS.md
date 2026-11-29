@@ -181,6 +181,7 @@ Accept 交给 reqwest 默认的 `*/*`），所以请求里也不再自己塞浏�
   客户端一份坏配置。实测它还会对某些上游直接回 403（`raw.githubusercontent.com`、
   `cdn.jsdelivr.net` 都被挡），这种情况同样落回本地。
 - 中继模式下 `rules` / `dns` / `ovr` / `udp` / `tfo` 仍由本地配置生效；表单只在「仅输出节点列表」时置灰这些控件。
+- 表单默认勾选这个开关（兼容性更好），旁边的 i 提示说明拉取失败会自动回退本地转换。
 
 验证方式：本地起 worker 打一次 `relay=1`，看返回是不是本项目生成的完整配置（`proxies:` + `rules:`）
 且 `Subscription-Userinfo` 跟着透传。
