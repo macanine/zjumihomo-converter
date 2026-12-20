@@ -12,7 +12,7 @@ function decode_vless(vlessLink) {
     dataPart = vlessLink.slice(pre.length);
     parts = new URL('http://' + dataPart);
     uuid = parts["username"];
-    server = parts["hostname"];
+    server = parts.hostname.replace(/^\[|\]$/g, '');
     port = parseInt(parts["port"] || '80', 10);
     name = parts["hash"];
     if (name) {
@@ -20,7 +20,7 @@ function decode_vless(vlessLink) {
     }
     params = parts.searchParams;
   } catch (e) {
-    console.error("vless decode error: " + vlessLink + '\n', e);
+    console.warn("vless decode error");
     return null;
   }
 

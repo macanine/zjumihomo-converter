@@ -10,7 +10,8 @@
     "start": "wrangler pages dev --port 8788",
     "predeploy": "npm run build",
     "deploy": "wrangler pages deploy",
-    "test:mihomo": "node test/mihomo-check.mjs"
+    "test:mihomo": "node test/mihomo-check.mjs",
+    "test": "npm run build && node --test test/network.test.mjs"
   },
   "dependencies": {
     "js-yaml": "^4.1.0"

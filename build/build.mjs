@@ -28,7 +28,9 @@ const htmlPlugin = {
   name: 'html-template',
   setup(api) {
     api.onLoad({ filter: /\.html$/i }, async (args) => ({
-      contents: await fs.promises.readFile(args.path, 'utf8'),
+      contents: (await fs.promises.readFile(args.path, 'utf8')).replace(
+        '__FORM_SCRIPT__', () => fs.readFileSync(path.join(path.dirname(args.path), 'form.js'), 'utf8')
+      ),
       loader: 'text',
     }));
   },

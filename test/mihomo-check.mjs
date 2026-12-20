@@ -112,9 +112,12 @@ for (const p of PRESETS) {
 
 // 2. 参数组合
 const combos = [
+  ['强制 IPv4', 'ipv4=1&webrtc=0&dns=0'],
+  ['WebRTC 严格防护', 'ipv4=0&webrtc=1'],
+  ['联合防护', 'ipv4=1&webrtc=1&ovr=0'],
   ['udp/tfo', 'udp=1&tfo=1'],
-  ['dns=2', 'dns=2'],
-  ['dns=0', 'dns=0'],
+  ['dns=2', 'dns=2&ipv4=0&webrtc=0'],
+  ['dns=0', 'dns=0&ipv4=0&webrtc=0'],
   // 老的订阅链接里可能还留着端口/密钥参数，忽略掉之后配置仍须合法
   ['遗留端口参数', 'mp=1080&sp=1081&secret=abc123'],
   ['关闭覆写', 'ovr=0'],

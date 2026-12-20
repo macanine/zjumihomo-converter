@@ -14,7 +14,7 @@
  * 过滤是必须的：规则引用了配置里不存在的策略组时，mihomo 会拒绝加载整份配置。
  */
 
-import { gen_builtin_rules } from '../rules/builtin.js';
+import { gen_builtin_rules, with_ai_rules } from '../rules/builtin.js';
 
 const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/134.0.0.0 Safari/537.36';
 
@@ -308,4 +308,9 @@ function filter_rules(rules, available_groups, source) {
   return { rules: kept, source, dropped };
 }
 
-export { fetch_acl4ssr_rules, resolve_rules, rule_group };
+// 自定义 ini 保持用户指定的优先级。远端预设获取失败时仍保留本地 AI 分流。
+function apply_preset_rules(selector, rules) {
+  return Object.hasOwn(PRESETS, selector) ? with_ai_rules(rules) : rules;
+}
+
+export { fetch_acl4ssr_rules, resolve_rules, rule_group, apply_preset_rules };

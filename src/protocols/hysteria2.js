@@ -15,7 +15,7 @@ function decode_hysteria2(hysteria2Link) {
 
   try {
     u = new URL('https://' + dataPart);
-    server = u.hostname;
+    server = u.hostname.replace(/^\[|\]$/g, '');
     port = parseInt(u.port || "443", 10);
     name = u.hash;
     if (name) {
@@ -23,7 +23,7 @@ function decode_hysteria2(hysteria2Link) {
     }
     params = u.searchParams;
   } catch (e) {
-    console.error("Hysteria2 decode error: " + hysteria2Link + '\n', e);
+    console.warn("Hysteria2 decode error");
     return null;
   }
 

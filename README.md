@@ -25,12 +25,14 @@ npm run dev        # http://127.0.0.1:8788/sub
 ## 接口
 
 ```
-https://<域名>/<key>/sub?target=clash&url=<订阅链接>
+https://<域名>/<key>/sub?target=clash&relay=1&url=<订阅链接>
 ```
 
 访问 `https://<域名>/<key>` 打开表单。生成订阅链接时，新输入的订阅和节点会保存到本机浏览器。
 之后可以搜索、勾选历史条目，再与新输入一起生成链接。规则和 DNS 等选项在「转换设置」里。
-表单默认勾选「经 api.v1.mk 获取节点」，兼容性更好，拉取失败会自动回退本地转换。点「导入」会用
+**表单默认开启中继**，生成的链接包含 `relay=1`。客户端拉取订阅时，完整来源及凭据会发送给 api.v1.mk，获取失败时回退本地转换。要直接获取，请在「转换设置」中取消勾选并重新生成链接。
+
+点「导入」会用
 `clash://install-config?url=...` 唤起本机的 Clash Verge / ClashX / Mihomo Party 等客户端
 （没装或没反应就复制链接手动添加）。
 
@@ -45,9 +47,11 @@ https://<域名>/<key>/sub?target=clash&url=<订阅链接>
 | `ovr` | 校园网覆写，`0` 关闭（默认开启） |
 | `udp` `tfo` | `1` 启用、`0` 禁用、`2` 默认 |
 | `dns` | `1` 启用、`2` 仅监听、`0` 禁用 |
+| `ipv4` | `1` 网站出口强制 IPv4，完整配置默认开启，传 `0` 关闭 |
+| `webrtc` | `1` 启用严格防护，完整配置默认开启，传 `0` 关闭 |
 | `list` | `true` 时只输出 proxies 段 |
 | `emoji` | 节点名称处理：`0` 移除全部、`1` 保留并将台湾旗帜替换为中国大陆旗帜（默认）、`2` 完整保留 |
-| `relay` | `1` 时仅通过 [api.v1.mk](https://api.v1.mk/) 获取节点，规则、DNS、覆写和最终配置仍由本项目生成 |
+| `relay` | 表单默认传 `1`，手写接口省略或传 `0` 时直接获取。`1` 时优先通过 [api.v1.mk](https://api.v1.mk/) 获取节点，规则、DNS、覆写和最终配置仍由本项目生成 |
 
 端口（`mixed-port` 等）和 `external-controller` 密钥不开放参数，一律用
 [src/config.js](src/config.js) 里的模板值；老链接里遗留的 `mp` `sp` `hp` `rp` `tp` `secret`
@@ -57,6 +61,21 @@ https://<域名>/<key>/sub?target=clash&url=<订阅链接>
 
 拉取订阅链接时固定用 Clash Verge 的 UA（`clash-verge/v<版本>`），不转发你客户端的 UA；
 机场按 UA 区分返回内容时，这样拿到的是 Clash 那份。
+
+### 网络防护
+
+完整配置默认开启网站出口 IPv4 和 WebRTC 严格防护。已有链接未指定这两个参数时，更新订阅也会启用。要关闭可分别传 `ipv4=0`、`webrtc=0`。任一防护开启时使用完整 DNS，优先于 `dns=0/2`。仅节点列表不应用这两项策略。
+
+- 节点入口保留原始地址族及 `ip-version`。全局 `ipv6: true` 允许连接 IPv6 节点。网站出口通过 `dns.ipv6: false`、`enhanced-mode: normal` 返回真实 A 地址，拒绝目标 IPv6 连接。嗅探域名只参与分流，避免把目标 IP 改回域名。
+- 请使用 TUN 和内置 DNS。浏览器私有 DNS、显式 HTTP CONNECT 或 SOCKS 域名请求可能绕过本地解析。代理服务端自行解析或改写目标时，必须在服务端限制出口地址族才能保证 IPv4。
+- WebRTC 严格防护启用 [TUN 严格路由](https://wiki.metacubex.one/config/inbound/tun/)，移除模板的路由排除项，在校园网规则前拒绝进入分流的全部 UDP、常见 STUN/TURN 域名和 3478–3479、5349 端口。会影响 QUIC、语音、游戏和局域网。与 `list=true` 同用返回 400。
+- 请在客户端确认 TUN 权限、规则模式和最终配置。系统代理未接管的流量、浏览器本地 ICE 地址和非标准 TCP 中继仍有风险。应在浏览器禁用不需要的 WebRTC，或使用 [Chrome 的 WebRTC IP 策略](https://developer.chrome.com/docs/extensions/reference/api/privacy) 限制非代理 UDP，参见 [RFC 8828](https://www.rfc-editor.org/rfc/rfc8828.html)。内核配置校验无法证明实际网络零泄露。
+
+### NodeSeek 访问排查
+
+启用 `ipv4=1` 后，NodeSeek 交给「🚀 节点选择」，通过该组向 Cloudflare DoH 查询真实 IPv4 地址。请更新订阅并选用支持 IPv4 出口的代理节点，避免选中 DIRECT。若浏览器仍复用旧连接，完全退出浏览器再打开。站点的 IPv6 提示本身无法证明 WebRTC 泄露。
+
+### 第三方中继
 
 `relay=1` 是「节点获取代理」：把订阅链接交给 api.v1.mk，只取它返回的 `proxies` 节点，
 再由本项目生成规则、DNS、校园网覆写和策略组。订阅链接会交给这个第三方服务；它抓不到
@@ -109,6 +128,7 @@ mihomo 拒绝加载整份配置。
 |---|---|
 | `*.zju.edu.cn`、`*.zjusec.com`、`*.cc98.org` | 校内 DNS `10.10.0.21` 优先，校外自动回退到 `114.114.114.114` |
 | `webvpn.zju.edu.cn`（例外） | 公共 DNS `114.114.114.114` + DoT 兜底 |
+| `nodeseek.com` 及子域名（出口 IPv4 开启时） | 经节点选择访问 Cloudflare DoH |
 | 其余（外部）域名 | `114.114.114.114` |
 
 校内 DNS 和 114 会同时尝试：在校内通常校内 DNS 更快，人在校外时 `10.10.0.21` 不可达，
@@ -134,6 +154,7 @@ fallback，得自己兜。
 ## 开发
 
 ```bash
+npm test            # 构建并验证表单默认值、中继和网络防护
 npm run build       # 由 src/ 生成 dist/_worker.js
 npm run test:mihomo # 用本机 mihomo 内核校验产出配置
 ```

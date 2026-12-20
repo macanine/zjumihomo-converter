@@ -12,7 +12,7 @@ function decode_vmess(vmessLink) {
     base64Part = vmessLink.slice(pre.length);
     values = JSON.parse(decodeBase64(base64Part));
   } catch (e) {
-    console.error("vmess decode error: " + vmessLink + '\n', e);
+    console.warn("vmess decode error");
     return null;
   }
 
@@ -24,7 +24,7 @@ function decode_vmess(vmessLink) {
   vmess["uuid"] = values["id"];
 
   if (!vmess["uuid"] || !vmess["server"] || !vmess["port"]) {
-    console.error("vmess decode error: " + vmessLink);
+    console.warn("vmess decode error");
     return null;
   }
 

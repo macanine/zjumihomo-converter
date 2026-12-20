@@ -11,7 +11,7 @@ function decode_trojan(trojanLink) {
   try {
     dataPart = trojanLink.slice(pre.length);
     parts = new URL('https://' + dataPart);
-    server = parts["hostname"];
+    server = parts.hostname.replace(/^\[|\]$/g, '');
     port = parseInt(parts["port"] || '443', 10);
     name = parts["hash"];
     if (name) {
@@ -20,7 +20,7 @@ function decode_trojan(trojanLink) {
     params = parts.searchParams;
     password = parts["username"];
   } catch (e) {
-    console.error("Trojan decode error: " + trojanLink + '\n', e);
+    console.warn("Trojan decode error");
     return null;
   }
 

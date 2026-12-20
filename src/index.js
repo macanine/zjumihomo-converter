@@ -27,11 +27,11 @@ export default {
         let sub_url = JSON.stringify(url.origin + '/' + key + SUBINF + '?');
         return new Response(form_html.replace('__SUB_URL__', () => sub_url), {
           status: 200,
-          headers: { 'Content-Type': 'text/html; charset=utf-8' },
+          headers: { 'Content-Type': 'text/html; charset=utf-8', 'Referrer-Policy': 'no-referrer' },
         });
       }
       else if (path == SUBINF) {
-        let headers = { 'Content-Type': 'text/plain; charset=utf-8' };
+        let headers = { 'Cache-Control': 'private, no-store', 'Content-Type': 'text/plain; charset=utf-8' };
         let par = url.searchParams;
         let t = par.get('target');
         // 中继要把链接原样交给 api.v1.mk，所以留一份没有换行替换的
@@ -44,22 +44,28 @@ export default {
           u = u.replaceAll('|', '\n');
         }
 
-        // 其他配置参数。端口和 UI 密钥不再开放，用 src/config.js 里的默认值。
-        let varnamelist = ['udp', 'tfo', 'dns', 'list', 'rules', 'ovr', 'emoji'];
-        let varlist = [];
-        varnamelist.forEach((v) => {
-          let w = par.get(v) || undefined;
-          varlist.push(w)
-        });
+        const options = {};
+        for (const name of ['udp', 'tfo', 'dns', 'rules', 'ovr', 'emoji']) {
+          options[name] = par.get(name) || undefined;
+        }
+        for (const name of ['list', 'relay']) {
+          options[name] = /^(1|true|on)$/i.test(par.get(name));
+        }
+        for (const name of ['ipv4', 'webrtc']) {
+          options[name] = par.has(name) ? /^(1|true|on)$/i.test(par.get(name)) : !options.list;
+        }
+        if (options.list && options.webrtc) {
+          return new Response('WebRTC protection requires a full configuration.', { status: 400, headers });
+        }
 
         if (t == 'clash') {
           // 中继失败（api.v1.mk 不通、链接不是它认的 URL、返回的不是配置）就落回本地转换，
           // 客户端至少还有一份能用的配置
           let relay_result = null;
-          if (raw_u && (par.get('relay') == '1' || par.get('relay') == 'true')) {
+          if (raw_u && options.relay) {
             relay_result = await gen_relay(raw_u);
           }
-          let x = await gen_cfg(relay_result ? relay_result.body : u, ...varlist);
+          let x = await gen_cfg(relay_result ? relay_result.body : u, options);
           if (x != null) {
             let y = yaml.dump(x.data);
             let up = x.up;

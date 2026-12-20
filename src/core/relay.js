@@ -23,12 +23,12 @@ async function gen_relay(url) {
     }
     body = fetched.text;
   } catch (e) {
-    console.warn('relay: 请求失败 ' + (e && e.message ? e.message : 'request error'));
+    console.warn('relay: 请求失败');
     return null;
   }
 
   // 200 也可能是它的错误页，认不出配置就当失败，别把 HTML 塞给客户端
-  if (!body.includes('proxies:')) {
+  if (!body?.includes('proxies:')) {
     console.warn('relay: api.v1.mk 返回的不是配置');
     return null;
   }

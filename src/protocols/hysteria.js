@@ -10,7 +10,7 @@ function decode_hysteria(hysteriaLink) {
   try {
     dataPart = hysteriaLink.slice(pre.length);
     parts = new URL('http://' + dataPart);
-    server = parts["hostname"];
+    server = parts.hostname.replace(/^\[|\]$/g, '');
     port = parseInt(parts["port"] || '80', 10);
     name = parts["hash"];
     if (name) {
@@ -18,7 +18,7 @@ function decode_hysteria(hysteriaLink) {
     }
     params = parts.searchParams;
   } catch (e) {
-    console.error("Hysteria decode error: " + hysteriaLink + '\n', e);
+    console.warn("Hysteria decode error");
     return null;
   }
 

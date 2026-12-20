@@ -102,18 +102,19 @@ npm run deploy
 
 ## 部署后验证
 
-替换 `<域名>` 和 `<key>` 后执行：
+发布前运行 `npm test` 和 `npm run test:mihomo`。发布后打开表单，在「转换设置」确认默认勾选「经 api.v1.mk 获取节点」。生成链接应包含 `relay=1`，取消勾选重新生成后应省略该参数。网站出口 IPv4 与 WebRTC 严格防护默认开启。已有完整订阅未传这两项时也会开启，取消勾选后应生成 `ipv4=0&webrtc=0`。
+
+中继会将完整来源及凭据提交给第三方。用以下虚构节点验证生产接口，替换域名和密钥即可。
 
 ```bash
-# 表单页应该返回 200
-curl -I "https://<域名>/<key>"
-
-# 用公开测试订阅转换，应返回 YAML
-curl "https://<域名>/<key>/sub?target=clash&url=https%3A%2F%2Fraw.githubusercontent.com%2Faiboboxx%2Fv2rayfree%2Fmain%2Fv2" | head -20
+base="https://<域名>/<key>"
+curl -fsS "$base" | grep 'id="relay" checked'
+curl -fsSG "$base/sub" --data-urlencode 'url=trojan://demo@192.0.2.1:443#demo' \
+  -d 'target=clash&relay=1' | \
+  grep -E '^(proxies:|proxy-groups:|rules:)|ipv6:|enhanced-mode:|strict-route:|NETWORK,UDP,REJECT'
 ```
 
-返回的 YAML 里应能看到 `proxies:`、`proxy-groups:`、`rules:` 三段，并且
-`proxy-groups` 第一项是 `🏫 校园网`。
+确认配置含节点、策略组、规则、全局 `ipv6: true`、DNS `ipv6: false` 和 `enhanced-mode: normal`、`strict-route: true` 和 UDP 拒绝规则。中继不可用时项目会回退本地转换，仅凭 YAML 不能判定第三方服务可用。防护的使用条件见 [网络防护](README.md#网络防护)。
 
 ---
 

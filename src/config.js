@@ -283,7 +283,7 @@ export const clash_config = {
         "🎯 全球直连"
       ]
     },
-    // 内置规则表（src/rules/builtin.js）只用到这个组：AI 服务挑 IP 地区，
+    // 内置表和 ACL4SSR 预设共用 AI 研究组。AI 服务挑 IP 地区，
     // 值得单独一个入口；其余代理类流量走下面的兜底组，不再单独分组。
     {
       "name": "🤖 AI 研究",

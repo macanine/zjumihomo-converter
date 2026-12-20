@@ -56,25 +56,21 @@
   .settings { margin-top: 1rem; padding: .75rem 1rem; border: 1px solid var(--bs-border-color); border-radius: .75rem; }
   .settings summary { font-weight: 600; cursor: pointer; }
   .settings .section + .section { border-top: 1px solid var(--bs-border-color-translucent); margin-top: 1rem; padding-top: 1rem; }
-  /* 原生 title 在手机上点不出来，用可聚焦的 i 图标配 CSS 气泡 */
-  .info-tip {
-    position: relative; display: inline-flex; align-items: center; justify-content: center;
-    width: 1.15rem; height: 1.15rem; margin-left: .35rem; border-radius: 50%;
-    border: 1px solid var(--bs-secondary-color); color: var(--bs-secondary-color);
-    font-size: .72rem; font-style: normal; font-weight: 600; line-height: 1;
-    vertical-align: .1em; cursor: help;
-  }
-  .info-tip:focus-visible { outline: 2px solid var(--bs-primary); outline-offset: 2px; }
-  .info-tip-text {
-    position: absolute; right: 0; bottom: calc(100% + .45rem); z-index: 3;
-    width: min(16rem, 60vw); padding: .5rem .65rem; border-radius: .5rem;
-    background: var(--bs-body-bg); color: var(--bs-body-color);
-    border: 1px solid var(--bs-border-color); box-shadow: var(--bs-box-shadow);
-    font-size: .78rem; font-weight: 400; line-height: 1.45; text-align: left;
-    opacity: 0; visibility: hidden; transition: opacity .15s; pointer-events: none;
-  }
-  .info-tip:hover .info-tip-text,
-  .info-tip:focus .info-tip-text { opacity: 1; visibility: visible; }
+  .network { margin-top: 1rem; border-radius: .8rem; padding: 1rem; background: var(--bs-tertiary-bg); }
+  .network label { cursor: pointer; display: block; font-weight: 600; }
+  .network .hint { display: block; font-weight: 400; margin-top: .25rem; }
+  .network .form-check-input { cursor: pointer; }
+  .network:has(:checked) { background: var(--bs-primary-bg-subtle); }
+  .source-panel:focus-within { border-color: var(--bs-primary); }
+  .source-panel:first-child { display: flex; flex-direction: column; }
+  #inputText { flex: 1; }
+  #histSave { align-self: start; }
+  .history-message { text-align: center; padding-block: 2rem; }
+  .actions { box-shadow: 0 -6px 18px rgba(0,0,0,.035); }
+  .actions .btn { font-weight: 500; }
+  .form-control, .form-select, .btn { border-radius: .6rem; }
+  html { scroll-padding-bottom: 7rem; }
+  [hidden] { display: none !important; }
   @media (min-width: 768px) {
     .source-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
     .history-tools { grid-template-columns: minmax(0, 1fr) auto auto; }
@@ -108,9 +104,10 @@
 <body>
 <div class="container app py-4">
 
-  <header class="brand-lockup mb-3">
+  <header class="brand-lockup mb-3 w-100">
     <span class="cat-logo" aria-hidden="true"></span>
     <h1 class="brand fs-4 mb-0">zjumihomo <small class="fs-6">订阅转换</small></h1>
+    <span id="count" class="badge rounded-pill text-bg-primary ms-auto"></span>
   </header>
 
   <main class="card shadow-sm">
@@ -120,8 +117,8 @@
           <h2 id="inputHeading" class="panel-title mb-2"><label for="inputText">添加订阅或节点</label></h2>
           <textarea id="inputText" class="form-control" rows="4" aria-describedby="inputHint"
             spellcheck="false" autocapitalize="off" placeholder="粘贴订阅链接、节点链接或 Base64 订阅"></textarea>
-          <p id="inputHint" class="hint mt-2 mb-3">多条内容用换行或 | 分隔，生成链接时自动保存。</p>
-          <button id="histSave" class="btn btn-sm btn-outline-primary" type="button" onclick="histSaveInput()">加入历史</button>
+          <p id="inputHint" class="hint mt-2 mb-3">换行或用 | 分隔。生成时去重并保存到本机。</p>
+          <button id="histSave" class="btn btn-sm btn-outline-primary" type="button">加入历史</button>
         </section>
 
         <section class="source-panel" aria-labelledby="historyHeading">
@@ -133,19 +130,37 @@
           <div id="histControls" hidden>
             <div class="history-tools">
               <input id="histSearch" type="search" class="form-control form-control-sm" aria-label="搜索历史" placeholder="搜索名称或协议" autocomplete="off">
-              <button id="histToggle" class="btn btn-sm btn-outline-secondary" type="button" onclick="histToggleAll()">全选</button>
-              <button class="btn btn-sm btn-outline-secondary" type="button" onclick="histClear()">清空历史</button>
+              <button id="histToggle" class="btn btn-sm btn-outline-secondary" type="button">全选</button>
+              <button class="btn btn-sm btn-outline-secondary" type="button" id="clearHistory">清空历史</button>
             </div>
             <ul id="histList" class="hist-list" aria-label="已保存的订阅和节点"></ul>
             <p id="histNoResults" class="hint history-message" role="status" hidden>没有匹配的历史记录。</p>
           </div>
           <p id="histEmpty" class="hint history-message">生成链接或点击「加入历史」后，条目会出现在这里。</p>
-          <p id="storageNotice" class="hint text-danger-emphasis mt-2 mb-0" role="status" hidden>浏览器暂时无法保存历史，更改只保留在此页面。</p>
+          <p id="storageNotice" class="hint text-danger-emphasis mt-2 mb-0" role="status" hidden>本机存储不可用或已满，请在关闭页面前备份输入。</p>
         </section>
       </div>
 
+      <section class="network" aria-label="网络防护">
+        <div class="source-grid">
+          <div class="form-check form-switch">
+            <input type="checkbox" class="form-check-input" id="ipv4" checked>
+            <label for="ipv4">网站出口强制 IPv4
+              <span class="hint" id="ipHint"></span>
+            </label>
+          </div>
+          <div class="form-check form-switch">
+            <input type="checkbox" class="form-check-input" id="webrtc" checked>
+            <label for="webrtc">WebRTC 严格防护
+              <span class="hint" id="rtcHint"></span>
+            </label>
+          </div>
+        </div>
+        <p class="hint mb-0 mt-2" id="warning" hidden>请授权并确认客户端已启用 TUN。通话、游戏和局域网访问可能受影响。浏览器仍可能暴露本地地址或通过 TCP 直连。</p>
+      </section>
+
       <details class="settings">
-        <summary>转换设置</summary>
+        <summary>转换设置 <span class="hint ms-2" id="summary"></span></summary>
         <div class="section mt-3">
           <div class="row g-3">
             <div class="col-12 col-sm-7">
@@ -164,6 +179,7 @@
             <div class="col-12 col-sm-5">
               <label for="dns" class="form-label">DNS</label>
               <select id="dns" class="form-select">
+                <option value="normal" hidden>真实 IPv4 地址（normal）</option>
                 <option value="1" selected>启用（fake-ip）</option>
                 <option value="2">仅监听</option>
                 <option value="0">禁用</option>
@@ -216,19 +232,20 @@
             </label>
           </div>
           <div class="form-check form-switch mt-3">
-            <input class="form-check-input" type="checkbox" id="lm" onchange="syncDisabled()">
+            <input class="form-check-input" type="checkbox" id="lm">
             <label class="form-check-label" for="lm">仅输出节点列表</label>
           </div>
           <div class="form-check form-switch mt-3">
-            <input class="form-check-input" type="checkbox" id="relay" checked onchange="syncDisabled()">
-            <label class="form-check-label" for="relay">经 api.v1.mk 获取节点</label>
-            <span class="info-tip" tabindex="0" role="note" aria-label="默认开启，兼容性更好：部分机场按客户端返回不同内容，经 api.v1.mk 拉取更稳定；拉取失败会自动回退本地转换。">i<span class="info-tip-text">默认开启，兼容性更好：部分机场按客户端返回不同内容，经 api.v1.mk 拉取更稳定；拉取失败会自动回退本地转换。</span></span>
+            <input class="form-check-input" type="checkbox" id="relay" checked>
+            <label class="form-check-label" for="relay">经 api.v1.mk 获取节点
+              <span class="hint d-block">默认开启。完整来源（含密钥）会发送给第三方，获取失败时回退本地转换。</span>
+            </label>
           </div>
         </div>
       </details>
 
       <section id="outputPanel" class="mt-3" hidden>
-        <label for="outputText" class="panel-title d-block mb-2">订阅链接</label>
+        <label for="outputText" class="panel-title d-block mb-2">订阅链接 <small class="hint">含访问凭据，请勿公开分享</small></label>
         <textarea id="outputText" class="form-control out" rows="2" spellcheck="false" readonly></textarea>
       </section>
 
@@ -237,13 +254,13 @@
     <div class="card-footer actions">
       <div class="row g-2">
         <div class="col-6 col-sm-5">
-          <button id="generateBtn" class="btn btn-primary w-100" type="button" onclick="processText()">生成订阅链接</button>
+          <button id="generateBtn" class="btn btn-primary w-100" type="button">生成订阅链接</button>
         </div>
         <div class="col-3 col-sm-4">
-          <button class="btn btn-outline-primary w-100" type="button" onclick="importToClash()">导入</button>
+          <button class="btn btn-outline-primary w-100" type="button" id="importBtn">导入</button>
         </div>
         <div class="col-3 col-sm-3">
-          <button id="copyBtn" class="btn btn-outline-secondary w-100" type="button" onclick="copyOut()" disabled>复制</button>
+          <button id="copyBtn" class="btn btn-outline-secondary w-100" type="button" disabled>复制</button>
         </div>
       </div>
       <div id="copied" class="hint mt-1" role="status"></div>
@@ -252,417 +269,12 @@
 
   <footer class="text-center mt-3">
     <a href="https://github.com/macanine/zjumihomo-converter" class="text-decoration-none">源码</a>
-    · 规则来自 <a href="https://github.com/ACL4SSR/ACL4SSR" class="text-decoration-none">ACL4SSR</a>
+    · 可选规则来自 <a href="https://github.com/ACL4SSR/ACL4SSR" class="text-decoration-none">ACL4SSR</a>
   </footer>
 </div>
 
-<script>
-// ── 历史记录 ──
-// 订阅和单条节点都存在本机 localStorage；勾选的条目与输入框内容一起拼进 url 参数。
-// 转换端本来就按 | / 换行拆开逐条解析，所以这里只负责组合，不用改后端。
-var HIST_KEY = 'zju.sub.history.v1';
-var DRAFT_KEY = 'zju.sub.draft.v1';
-var HIST_MAX = 500;
-var histItems = [];
-
-function esc(s) {
-  return String(s).replace(/[&<>"']/g, function (c) {
-    return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
-  });
-}
-
-function newId() {
-  return Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
-}
-
-function histLoad() {
-  try {
-    var a = JSON.parse(localStorage.getItem(HIST_KEY) || '[]');
-    histItems = Array.isArray(a) ? a.filter(function (x) {
-      return x && typeof x.text === 'string' && x.text;
-    }) : [];
-  } catch (e) {
-    histItems = [];
-  }
-}
-
-function histPersist() {
-  var notice = document.getElementById('storageNotice');
-  try {
-    localStorage.setItem(HIST_KEY, JSON.stringify(histItems));
-    notice.hidden = true;
-    return true;
-  } catch (e) {
-    notice.hidden = false;
-    return false;
-  }
-}
-
-function histSyncDraft() {
-  try { localStorage.setItem(DRAFT_KEY, document.getElementById('inputText').value); } catch (e) {}
-}
-
-var NODE_PROTOS = ['ss', 'ssr', 'vmess', 'vless', 'trojan', 'hysteria', 'hysteria2', 'hy2', 'tuic', 'wireguard'];
-
-function schemeOf(s) {
-  var m = /^([a-z0-9+.\-]+):\/\//i.exec(s);
-  return m ? m[1].toLowerCase() : '';
-}
-
-function b64decode(s) {
-  try {
-    var t = s.replace(/-/g, '+').replace(/_/g, '/');
-    while (t.length % 4) { t += '='; }
-    return atob(t);
-  } catch (e) {
-    return null;
-  }
-}
-
-function classify(text) {
-  var t = text.trim();
-  if (/^https?:\/\//i.test(t)) { return 'sub'; }
-  var p = schemeOf(t);
-  if (p && NODE_PROTOS.indexOf(p) >= 0) { return 'node'; }
-  // 整段 base64 是订阅内容，不能当成节点
-  if (/^[A-Za-z0-9+/=\s]+$/.test(t) && t.replace(/\s/g, '').length >= 32) { return 'sub'; }
-  return p ? 'node' : 'other';
-}
-
-function labelOf(text, kind) {
-  var t = text.trim();
-  var p = schemeOf(t);
-  if (kind === 'sub') {
-    if (/^https?:\/\//i.test(t)) {
-      try {
-        var u = new URL(t);
-        var path = u.pathname && u.pathname !== '/' ? u.pathname.replace(/\/+$/, '') : '';
-        return u.hostname + path;
-      } catch (e) {}
-    }
-    return 'base64 订阅 · ' + t.replace(/\s/g, '').slice(0, 16) + '…';
-  }
-  // vmess 的名字在 base64 的 JSON 里，其余协议在 #fragment
-  if (p === 'vmess') {
-    try {
-      var body = t.slice(t.indexOf('://') + 3).split('#')[0];
-      var v = JSON.parse(b64decode(body) || 'null');
-      if (v && (v.ps || v.add)) { return 'vmess · ' + (v.ps || v.add); }
-    } catch (e) {}
-  }
-  var hash = t.indexOf('#');
-  if (hash >= 0) {
-    var name = t.slice(hash + 1);
-    try { name = decodeURIComponent(name); } catch (e) {}
-    if (name) { return p + ' · ' + name; }
-  }
-  var m = /(?:@|\/\/)([^\/?#]+)/.exec(t);
-  return p + (m ? ' · ' + m[1] : ' · ' + t.slice(0, 24));
-}
-
-function splitInput(text) {
-  var s = (text || '').trim();
-  if (!s) { return []; }
-  // 整段 base64 的内部换行属于内容，不能按行拆碎
-  if (s.indexOf('://') < 0 && /^[A-Za-z0-9+/=\s]+$/.test(s) && s.replace(/\s/g, '').length >= 32) {
-    return [s.replace(/\s+/g, '')];
-  }
-  return s.split(/[\r\n|]+/).map(function (x) { return x.trim(); }).filter(Boolean);
-}
-
-function histAdd(texts) {
-  var added = 0;
-  texts.forEach(function (t) {
-    t = t.trim();
-    if (!t) { return; }
-    var exist = null;
-    for (var i = 0; i < histItems.length; i++) {
-      if (histItems[i].text === t) { exist = histItems[i]; break; }
-    }
-    if (exist) {
-      // 重新导入同一条时恢复勾选，避免看起来“没反应”
-      exist.selected = true;
-      return;
-    }
-    var kind = classify(t);
-    histItems.push({ id: newId(), text: t, kind: kind, label: labelOf(t, kind), selected: true });
-    added++;
-  });
-  // 控制存量，超限时优先丢未勾选的旧条目
-  while (histItems.length > HIST_MAX) {
-    var j = histItems.findIndex(function (x) { return !x.selected; });
-    if (j < 0) { break; }
-    histItems.splice(j, 1);
-  }
-  var saved = histPersist();
-  document.getElementById('histSearch').value = '';
-  histRender();
-  document.getElementById('histList').scrollTop = 0;
-  return { added: added, saved: saved };
-}
-
-function histUpdateCount() {
-  var n = 0;
-  histItems.forEach(function (x) { if (x.selected) { n++; } });
-  document.getElementById('histCount').textContent = histItems.length ? ('已选 ' + n + ' / ' + histItems.length) : '';
-  var all = document.getElementById('histToggle');
-  all.textContent = n === histItems.length ? '取消全选' : '全选历史';
-}
-
-function histFilter() {
-  var query = document.getElementById('histSearch').value.trim().toLowerCase();
-  var list = document.getElementById('histList');
-  var matches = 0;
-  for (var row of list.children) {
-    row.hidden = !row.querySelector('label').textContent.toLowerCase().includes(query);
-    if (!row.hidden) { matches++; }
-  }
-  list.hidden = !matches;
-  document.getElementById('histNoResults').hidden = matches > 0 || !histItems.length;
-}
-
-function histRender() {
-  var box = document.getElementById('histList');
-  document.getElementById('histControls').hidden = !histItems.length;
-  document.getElementById('histEmpty').hidden = !!histItems.length;
-  var html = '';
-  // 新的排最上面，方便接着用刚导入的条目
-  for (var i = histItems.length - 1; i >= 0; i--) {
-    var it = histItems[i];
-    var kindText = it.kind === 'sub' ? '订阅' : it.kind === 'node' ? '节点' : '其他';
-    var name = esc(it.label || '未命名条目');
-    html += '<li class="hist-item">' +
-      '<label class="hist-choice">' +
-      '<input class="form-check-input" type="checkbox" data-id="' + esc(it.id) + '"' + (it.selected ? ' checked' : '') + '>' +
-      '<span class="hist-kind">' + kindText + '</span>' +
-      '<span class="hist-label" title="' + name + '">' + name + '</span>' +
-      '</label>' +
-      '<button type="button" class="btn btn-sm hist-remove" data-del="' + esc(it.id) + '" aria-label="删除 ' + name + '">×</button>' +
-      '</li>';
-  }
-  box.innerHTML = html;
-  histFilter();
-  histUpdateCount();
-}
-
-function histToggleAll() {
-  var all = histItems.every(function (x) { return x.selected; });
-  histItems.forEach(function (x) { x.selected = !all; });
-  histPersist();
-  document.querySelectorAll('#histList input').forEach(function (el) { el.checked = !all; });
-  histUpdateCount();
-  invalidateOutput();
-}
-
-function histClear() {
-  if (!histItems.length) { return; }
-  if (!window.confirm('清空全部历史记录？此操作不可恢复。')) { return; }
-  histItems = [];
-  var saved = histPersist();
-  document.getElementById('histSearch').value = '';
-  histRender();
-  invalidateOutput();
-  document.getElementById('historyHeading').focus();
-  document.getElementById('copied').textContent = saved ? '历史记录已清空' : '已清空当前页面的历史记录';
-}
-
-function histSaveInput() {
-  var el = document.getElementById('inputText');
-  var parts = splitInput(el.value);
-  var tip = document.getElementById('copied');
-  if (!parts.length) {
-    tip.textContent = '输入框是空的，先粘贴订阅或节点';
-    el.focus();
-    return;
-  }
-  var result = histAdd(parts);
-  if (result.saved) {
-    el.value = '';
-    histSyncDraft();
-  }
-  invalidateOutput();
-  tip.textContent = result.saved
-    ? (result.added ? '已加入 ' + result.added + ' 条' : '已勾选已有条目')
-    : '已加入当前组合';
-}
-
-// 勾选的条目 + 输入框里尚未入库的内容；同一份内容只保留一次
-function collectedInput() {
-  var parts = [];
-  histItems.forEach(function (x) { if (x.selected) { parts.push(x.text); } });
-  splitInput(document.getElementById('inputText').value).forEach(function (t) { parts.push(t); });
-  return Array.from(new Set(parts));
-}
-
-function syncDisabled() {
-  var on = document.getElementById('lm').checked;
-  ['rules', 'dns', 'ovr'].forEach(function (id) {
-    var el = document.getElementById(id);
-    if (!el) return;
-    el.disabled = on;
-  });
-  ['udp', 'tfo'].forEach(function (n) {
-    document.getElementsByName(n).forEach(function (el) { el.disabled = on; });
-  });
-}
-
-function invalidateOutput() {
-  var output = document.getElementById('outputText');
-  if (!output.value) { return; }
-  output.value = '';
-  document.getElementById('outputPanel').hidden = true;
-  document.getElementById('copyBtn').disabled = true;
-  document.getElementById('copied').textContent = '内容已更新，请重新生成链接';
-}
-
-function processText() {
-  var js = {};
-  var tip = document.getElementById('copied');
-  var input = document.getElementById('inputText');
-
-  // 确认写入历史后再清空输入，避免用户丢失草稿。
-  var fresh = splitInput(input.value);
-  var usable = fresh.filter(function (t) { return classify(t) !== 'other'; });
-  if (usable.length) {
-    var result = histAdd(usable);
-    if (result.saved && usable.length === fresh.length) {
-      input.value = '';
-      histSyncDraft();
-    }
-  }
-
-  var sources = collectedInput();
-  if (!sources.length) {
-    tip.textContent = '请勾选历史条目，或粘贴订阅链接、节点';
-    input.focus();
-    return false;
-  }
-  js.url = sources.join('|');
-  js.target = 'clash';
-  js.emoji = document.getElementById('emoji').value;
-
-  var relayOn = document.getElementById('relay').checked;
-  var listOn = document.getElementById('lm').checked;
-  if (relayOn) { js.relay = '1'; }
-
-  {
-    ['udp', 'tfo'].forEach(function (n) {
-      try {
-        var els = document.getElementsByName(n);
-        for (var i = 1; i < els.length; i++) {
-          if (els[i].checked) { js[n] = els[i].value; break; }
-        }
-      } catch (e) {}
-    });
-  }
-
-  if (listOn) {
-    js['list'] = 'true';
-  } else {
-    try {
-      var dns = document.getElementById('dns').value;
-      if (dns) { js['dns'] = dns; }
-    } catch (e) {}
-    try {
-      var rl = document.getElementById('rules').value;
-      if (rl) { js.rules = rl; }
-    } catch (e) {}
-  }
-
-  // 校园网覆写：勾选时不传参（默认开启），取消勾选时显式传 0 关闭。
-  try {
-    if (!relayOn && !document.getElementById('ovr').checked) { js.ovr = '0'; }
-  } catch (e) {}
-
-  document.getElementById('outputText').value =
-    __SUB_URL__ + new URLSearchParams(js).toString();
-  document.getElementById('outputPanel').hidden = false;
-  document.getElementById('copyBtn').disabled = false;
-  tip.textContent = '已生成链接，包含 ' + sources.length + ' 条来源';
-  return true;
-}
-
-// 唤起本机 Clash 客户端导入订阅。clash://install-config?url= 是 Clash Verge、
-// ClashX、Mihomo Party 等客户端通用的一键导入协议。url 必须放在最后：
-// Clash Verge 把 url= 之后的整串都当成订阅地址。
-function importToClash() {
-  if (!processText()) { return; }
-  var el = document.getElementById('outputText');
-  var tip = document.getElementById('copied');
-  try {
-    location.href = 'clash://install-config?url=' + encodeURIComponent(el.value);
-    tip.textContent = '已请求打开 Clash，也可复制链接手动导入';
-  } catch (e) {
-    tip.textContent = '未能唤起 Clash，请复制链接手动导入';
-  }
-}
-
-function copyOut() {
-  var el = document.getElementById('outputText');
-  if (!el.value) { return; }
-  var value = el.value;
-  var tip = document.getElementById('copied');
-  var done = function () { if (el.value === value) { tip.textContent = '已复制链接'; } };
-  var manual = function () {
-    if (el.value !== value) { return; }
-    el.focus();
-    el.select();
-    tip.textContent = '链接已选中，请手动复制';
-  };
-  if (navigator.clipboard) {
-    navigator.clipboard.writeText(value).then(done, manual);
-  } else {
-    manual();
-  }
-}
-
-document.getElementById('inputText').addEventListener('keydown', function (event) {
-  if ((event.ctrlKey || event.metaKey) && event.key === 'Enter') {
-    event.preventDefault();
-    processText();
-  }
-});
-document.getElementById('inputText').addEventListener('input', function () {
-  histSyncDraft();
-  invalidateOutput();
-});
-document.getElementById('histSearch').addEventListener('input', histFilter);
-document.querySelector('.settings').addEventListener('change', invalidateOutput);
-
-document.getElementById('histList').addEventListener('change', function (event) {
-  var cb = event.target.closest('input[type=checkbox]');
-  if (!cb) { return; }
-  var id = cb.getAttribute('data-id');
-  histItems.forEach(function (x) { if (x.id === id) { x.selected = cb.checked; } });
-  histPersist();
-  histUpdateCount();
-  invalidateOutput();
-});
-
-document.getElementById('histList').addEventListener('click', function (event) {
-  var btn = event.target.closest('button[data-del]');
-  if (!btn) { return; }
-  var row = btn.closest('li');
-  var visible = Array.from(row.parentElement.children).filter(function (item) { return !item.hidden; });
-  var index = visible.indexOf(row);
-  var next = visible[index + 1] || visible[index - 1];
-  histItems = histItems.filter(function (x) { return x.id !== btn.dataset.del; });
-  histPersist();
-  row.remove();
-  if (histItems.length) {
-    histFilter();
-    histUpdateCount();
-  } else {
-    histRender();
-  }
-  (next ? next.querySelector('button') : document.getElementById('historyHeading')).focus();
-  invalidateOutput();
-});
-
-histLoad();
-try { document.getElementById('inputText').value = localStorage.getItem(DRAFT_KEY) || ''; } catch (e) {}
-histRender();
-syncDisabled();
+<script type="module">
+__FORM_SCRIPT__
 </script>
 </body>
 </html>

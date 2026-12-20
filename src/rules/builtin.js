@@ -1,3 +1,5 @@
+import { AI_GROUP, AI_ITEMS } from './ai.js';
+
 /**
  * 内置分流规则表。
  *
@@ -56,18 +58,9 @@ const BUILTIN_TABLE = [
     'disneystreaming.com', 'disneyaccount.com', 'hulu.com', 'huluim.com', 'hulustream.com',
     'hbomax.com', 'max.com', 'hbo.com', 'h264.io',
   ]],
-  // AI 与学术：同样是为了挑节点（很多 AI 服务挑 IP 地区）。
-  // claude/gemini/cursor 家族只留 DOMAIN-KEYWORD，前缀域名交给关键字覆盖。
-  ['🤖 AI 研究', [
-    'chat.com', 'chatgpt.com', 'chatgpt.site', 'oaistatic.com', 'oaiusercontent.com', 'openai.com',
-    'sora.com', 'bard.google.com', 'deepmind.com', 'deepmind.google',
-    'aistudio.google.com', 'makersuite.google.com',
-    'ai.google.dev', 'aiplatform.googleapis.com',
-    'labs.google.com', 'notebooklm.google.com', 'perplexity.ai', 'mistral.ai',
-    'cohere.com', 'groq.com', 'x.ai', 'grok.com', 'together.ai', 'stability.ai',
-    'midjourney.com', 'poe.com', 'character.ai',
-    'DOMAIN-KEYWORD,openai', 'DOMAIN-KEYWORD,claude', 'DOMAIN-KEYWORD,anthropic',
-    'DOMAIN-KEYWORD,gemini.google', 'DOMAIN-KEYWORD,generativelanguage', 'DOMAIN-KEYWORD,cursor',
+  // 编程套餐的国内接口优先于 cn 和厂商直连。学术和 Google 通用规则仅用于内置表。
+  [AI_GROUP, AI_ITEMS],
+  [AI_GROUP, [
     'arxiv.org', 'springer.com', 'sciencedirect.com', 'nature.com', 'wiley.com', 'ieee.org',
     'acm.org', 'jstor.org', 'doi.org', 'ncbi.nlm.nih.gov', 'semanticscholar.org',
     'researchgate.net', 'zotero.org', 'overleaf.com', 'DOMAIN-KEYWORD,google',
@@ -98,10 +91,10 @@ const BUILTIN_FINAL = 'MATCH,🐟 漏网之鱼';
  * 条目不含逗号时按域后缀处理，含逗号时视为完整规则。
  * 去重按展开后的整条规则做。
  */
-function gen_builtin_rules() {
+function expand_rules(table) {
   const out = [];
   const seen = new Set();
-  for (const [group, items] of BUILTIN_TABLE) {
+  for (const [group, items] of table) {
     for (const item of items) {
       const rule = item.includes(',') ? item + ',' + group : 'DOMAIN-SUFFIX,' + item + ',' + group;
       if (seen.has(rule)) continue;
@@ -109,8 +102,18 @@ function gen_builtin_rules() {
       out.push(rule);
     }
   }
-  out.push(BUILTIN_FINAL);
   return out;
 }
 
-export { gen_builtin_rules };
+function gen_builtin_rules() {
+  return [...expand_rules(BUILTIN_TABLE), BUILTIN_FINAL];
+}
+
+// 预设的 GitHub、微软、国内站点等宽泛规则可能先命中，服务专用域名须置前。
+const ai_rules = expand_rules([[AI_GROUP, AI_ITEMS]]);
+
+function with_ai_rules(rules) {
+  return [...new Set([...ai_rules, ...rules])];
+}
+
+export { gen_builtin_rules, with_ai_rules };

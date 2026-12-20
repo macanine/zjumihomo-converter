@@ -1,6 +1,7 @@
+import { prepare_nodes, apply_network_policy } from './network-policy.js';
 import { gen_nodes } from './nodes.js';
 import { clash_config } from '../config.js';
-import { resolve_rules, rule_group } from './rules-fetcher.js';
+import { resolve_rules, rule_group, apply_preset_rules } from './rules-fetcher.js';
 import { apply_override, check_override } from './override.js';
 import { normalize_node_emoji } from './node-emoji.js';
 // 打包器会把这份 YAML 转成 JS 字面量内联进来，运行时不需要读文件
@@ -66,7 +67,8 @@ function prune_unused_groups(cfg) {
 }
 
 
-async function gen_cfg(data, udp_en, tfo_en, dns, listmode, rules_sel, ovr, emoji) {
+async function gen_cfg(data, options = {}) {
+  const { dns, list: is_list, rules: want_rules = DEFAULT_RULES, ovr, emoji, ipv4, webrtc } = options;
   let proxy = {}, nodes_name;
   let cfg;
 
@@ -75,9 +77,6 @@ async function gen_cfg(data, udp_en, tfo_en, dns, listmode, rules_sel, ovr, emoj
   }
   proxy.subscription_bytes = new TextEncoder().encode(data).byteLength;
   if (proxy.subscription_bytes > 2 * 1024 * 1024) return null;
-
-  const is_list = !!(listmode && /true/i.test(listmode));
-  const want_rules = (rules_sel === undefined || rules_sel === '') ? DEFAULT_RULES : rules_sel;
 
   // 规则获取和节点解析互不依赖，并发跑以省掉一个网络往返。
   // 立刻挂上 catch，避免提前 return 时留下未处理的 rejection。
@@ -91,6 +90,7 @@ async function gen_cfg(data, udp_en, tfo_en, dns, listmode, rules_sel, ovr, emoj
   }
 
   await gen_nodes(data, proxy);
+  proxy.nodes = prepare_nodes(proxy.nodes, options);
   if (proxy.nodes.length < 1) {
     return null;
   }
@@ -124,24 +124,6 @@ async function gen_cfg(data, udp_en, tfo_en, dns, listmode, rules_sel, ovr, emoj
     return null;
   }
 
-  // 修改节点全局配置（udp, tfo）
-  if (udp_en !== undefined) {
-    let en = /^(t|1|y|enable|on)$/i.test(udp_en) ? true : false;
-    proxy.nodes.forEach(item => {
-      if (item.udp !== undefined) {
-        item.udp = en;
-      }
-    });
-  }
-  if (tfo_en !== undefined) {
-    let en = /^(t|1|y|enable|on)$/i.test(tfo_en) ? true : false;
-    proxy.nodes.forEach(item => {
-      if (item.tfo !== undefined) {
-        item.tfo = en;
-      }
-    });
-  }
-
   if (is_list) {
     cfg = {};
     cfg['proxies'] = proxy.nodes;
@@ -159,6 +141,9 @@ async function gen_cfg(data, udp_en, tfo_en, dns, listmode, rules_sel, ovr, emoj
       cfg['rules'] = FALLBACK_RULES.slice();
       console.log('---rules---fallback (远端不可用，仅保留最小分流)');
     }
+    cfg.rules = apply_preset_rules(want_rules, cfg.rules);
+    // NodeSeek 的本地直连解析可能返回不可用地址。先引用节点选择，避免精简规则时删组。
+    if (ipv4) cfg.rules.unshift('DOMAIN-SUFFIX,nodeseek.com,🚀 节点选择');
     prune_unused_groups(cfg);
 
     // 处理策略组
@@ -194,19 +179,15 @@ async function gen_cfg(data, udp_en, tfo_en, dns, listmode, rules_sel, ovr, emoj
       }
     }
 
-    // 修改DNS配置
-    if (dns === '0') {
-      delete cfg['dns'];
-    } else if (dns === '2') {
-      try {
-        let resv = ['enable', 'listen', 'ipv6'];
-        for (let i in cfg['dns']) {
-          if (!resv.includes(i)) {
-            delete cfg['dns'][i];
-          }
-        }
-      } catch (e) { }
+    // TUN 劫持和 IPv4 的 AAAA 过滤都依赖完整 DNS 配置。
+    if (!ipv4 && !webrtc) {
+      if (dns === '0') delete cfg.dns;
+      if (dns === '2') {
+        const { enable, listen, ipv6 } = cfg.dns;
+        cfg.dns = { enable, listen, ipv6 };
+      }
     }
+    apply_network_policy(cfg, options);
   }
 
   // 端口、external-controller 密钥等一律用 config.js 里的默认值，

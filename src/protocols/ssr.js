@@ -22,7 +22,10 @@ function decode_ssr(ssrLink) {
 
     // 分割服务器信息和查询参数
     [serverInfo, queryString] = decoded.split('/?');
-    [server, port, protocol, cipher, obfs, passwordBase64] = serverInfo.split(':');
+    const fields = serverInfo.split(':');
+    [port, protocol, cipher, obfs, passwordBase64] = fields.splice(-5);
+    server = fields.join(':').replace(/^\[|\]$/g, '');
+    if (!server || !/^\d{1,5}$/.test(port) || Number(port) < 1 || Number(port) > 65535) return null;
 
     // 解析查询参数
     params = new URLSearchParams(queryString);
@@ -31,7 +34,7 @@ function decode_ssr(ssrLink) {
     remarks = decodeBase64(params.get('remarks'));
     password = decodeBase64(passwordBase64);
   } catch (e) {
-    console.error("SSR decode error: " + ssrLink + '\n', e);
+    console.warn("SSR decode error");
     return null;
   }
 

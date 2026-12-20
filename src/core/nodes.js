@@ -144,7 +144,7 @@ async function decode_link(url, proxy) {
     proxy.subscription_bytes = (proxy.subscription_bytes || 0) + bytes;
     console.info(`subscription fetch ok ms=${Date.now() - started} bytes=${bytes}`);
   } catch (e) {
-    console.warn(`subscription fetch failed ms=${Date.now() - started}: ` + (e && e.message ? e.message : 'request error'));
+    console.warn(`subscription fetch failed ms=${Date.now() - started}`);
     return null;
   }
 

@@ -1,0 +1,105 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import yaml from 'js-yaml';
+import worker from '../dist/_worker.js';
+
+const b64 = text => Buffer.from(text).toString('base64url');
+const v6 = 'trojan://test@[2001:db8::1]:443#ipv6';
+const ss = 'ss://' + b64('aes-256-gcm:p:a@ss') + '@[2001:db8::2]:8388#ss6';
+const ssr = 'ssr://' + b64('2001:db8::3:8080:origin:aes-128-cfb:plain:' + b64('pw'));
+const mixed = [v6, ss, ssr, 'trojan://test@example.org:443#domain'].join('|');
+
+async function request(query, url = mixed) {
+  const params = new URLSearchParams({ target: 'clash', url, ...query });
+  return worker.fetch(new Request('https://example.org/sub/sub?' + params), {}, {});
+}
+
+async function config(query) {
+  const response = await request(query);
+  assert.equal(response.status, 200);
+  assert.match(response.headers.get('cache-control'), /no-store/);
+  return yaml.load(await response.text());
+}
+
+test('显式关闭两项防护后保留 DNS 选项，SS 密码和 IPv6 地址不截断', async () => {
+  const cfg = await config({ ovr: '0', dns: '0', ipv4: '0', webrtc: '0' });
+  assert.equal(cfg.dns, undefined);
+  assert.equal(cfg.tun.enable, false);
+  assert.equal(cfg.proxies.length, 4);
+  assert.equal(cfg.proxies[1].password, 'p:a@ss');
+  assert.equal(cfg.proxies[1].server, '2001:db8::2');
+  assert.equal(cfg.proxies[2].server, '2001:db8::3');
+});
+
+test('联合防护先于校园网规则，强制完整 DNS，不污染后续请求', async () => {
+  const cfg = await config({ ipv4: '1', webrtc: 'true', dns: '0' });
+  assert.equal(cfg.ipv6, true);
+  assert.equal(cfg.dns['enhanced-mode'], 'normal');
+  assert.equal(cfg.sniffer['override-destination'], false);
+  assert.equal(cfg.dns.ipv6, false);
+  assert.equal(cfg.dns.enable, true);
+  assert.equal(cfg.tun.enable, true);
+  assert.equal(cfg.tun['strict-route'], true);
+  assert.equal(cfg.tun['route-exclude-address'], undefined);
+  assert.deepEqual(cfg.rules.slice(0, 2), ['IP-CIDR6,::/0,REJECT,no-resolve', 'NETWORK,UDP,REJECT']);
+  assert.ok(cfg.proxies.every(node => node['ip-version'] === undefined));
+  assert.ok(cfg.proxies.some(node => node.name === 'ZJUconnect'));
+  assert.ok(cfg['proxy-groups'].some(group => group.proxies.includes('ipv6')));
+  const normal = await config({ ipv4: '0', webrtc: '0' });
+  assert.equal(normal.dns.ipv6, true);
+  assert.equal(normal.tun.enable, false);
+});
+
+test('仅节点保留双栈和域名，纯 IPv6 入口也能使用', async () => {
+  const cfg = await config({ list: 'true', ipv4: '1' });
+  assert.deepEqual(Object.keys(cfg), ['proxies']);
+  assert.deepEqual(cfg.proxies.map(node => node.server), ['2001:db8::1', '2001:db8::2', '2001:db8::3', 'example.org']);
+  assert.equal(cfg.proxies[0]['ip-version'], undefined);
+  assert.equal((await request({ list: 'true', webrtc: '1' })).status, 400);
+  const full = yaml.load(await (await request({}, v6)).text());
+  assert.equal(full.proxies[0].server, '2001:db8::1');
+  assert.equal(full.dns.ipv6, false);
+  assert.equal(full.tun['strict-route'], true);
+  assert.ok(full.rules.includes('NETWORK,UDP,REJECT'));
+  assert.deepEqual(Object.keys(await config({ list: 'true' })), ['proxies']);
+});
+
+test('表单默认勾选中继，旧接口省略参数或显式关闭时仍直接解析', async t => {
+  const page = await worker.fetch(new Request('https://example.org/sub'), {}, {});
+  assert.match(await page.text(), /<input[^>]*id="relay"[^>]*\bchecked\b/);
+  const fetch_mock = t.mock.method(globalThis, 'fetch', async () => new Response('unavailable', { status: 503 }));
+  await config({});
+  await config({ relay: '0' });
+  assert.equal(fetch_mock.mock.callCount(), 0);
+  const fallback = await config({ relay: '1', ipv4: '1', ovr: '0' });
+  assert.equal(fetch_mock.mock.callCount(), 1);
+  const endpoint = new URL(fetch_mock.mock.calls[0].arguments[0].url);
+  assert.equal(endpoint.hostname, 'api.v1.mk');
+  assert.equal(endpoint.searchParams.get('url'), mixed);
+  assert.equal(fallback.proxies.length, 4);
+});
+
+test('NodeSeek 在强制 IPv4 模式走节点选择，不受校园覆写和本地真实地址干扰', async () => {
+  for (const ovr of ['0', '1']) {
+    const cfg = await config({ ipv4: '1', ovr });
+    const rule = 'DOMAIN-SUFFIX,nodeseek.com,🚀 节点选择';
+    assert.deepEqual(cfg.rules.filter(r => r.includes('nodeseek.com')), [rule]);
+    assert.ok(cfg.rules.indexOf(rule) < cfg.rules.findIndex(r => r.startsWith('GEOIP,')));
+    assert.ok(cfg['proxy-groups'].some(group => group.name === '🚀 节点选择'));
+    assert.ok(!cfg.dns['fake-ip-filter'].includes('+.nodeseek.com'));
+    assert.ok(cfg.dns['nameserver-policy']['+.nodeseek.com'].every(url => url.startsWith('https://') && url.endsWith('#🚀 节点选择')));
+  }
+});
+
+test('表单默认勾选两项防护，节点自带的 IPv6 偏好保持不变', async () => {
+  const page = await worker.fetch(new Request('https://example.org/sub'), {}, {});
+  const html = await page.text();
+  for (const key of ['ipv4', 'webrtc']) assert.match(html, new RegExp('id="' + key + '" checked'));
+  const source = yaml.dump({ proxies: [{
+    name: 'dual', type: 'http', server: 'example.org', port: 8080, 'ip-version': 'ipv6-prefer'
+  }] });
+  const cfg = yaml.load(await (await request({}, source)).text());
+  assert.equal(cfg.proxies[0]['ip-version'], 'ipv6-prefer');
+  assert.equal(cfg.ipv6, true);
+  assert.equal(cfg.dns.ipv6, false);
+});

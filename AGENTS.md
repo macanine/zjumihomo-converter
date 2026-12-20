@@ -22,20 +22,22 @@ src/
 │   ├── nodes.js          订阅解析：递归展开 base64、按行识别节点链接
 │   ├── config-builder.js 组装最终配置：去重、重命名、剪除未引用的策略组、注入策略组、应用覆写
 │   ├── rules-fetcher.js  规则入口：内置表展开 / 运行时从 ACL4SSR 拉取
+│   ├── network-policy.js 网站出口 IPv4和 WebRTC 严格防护
 │   ├── relay.js          节点获取代理：只从 api.v1.mk 获取 proxies
 │   ├── sub-name.js       推导订阅名 → Content-Disposition（客户端拿它命名配置）
 │   └── override.js       应用 zju-override.yaml（节点/策略组/置顶规则）
 ├── rules/builtin.js      内置分流规则表（默认规则来源，离线可用）
 ├── protocols/            每个协议一个文件，各自导出 decode_xxx()
-└── pages/                静态页面：nginx.js（伪装首页）form.html（表单）favicon.js
+└── pages/                静态页面：nginx.js（伪装首页）form.html（表单）form.js（交互）favicon.js
 build/build.mjs           esbuild 构建入口（YAML/HTML 插件）
+test/network.test.mjs     表单、中继与网络策略回归测试
 test/mihomo-check.mjs     用真实 mihomo 内核校验产出配置
 zju-override.yaml         校园网覆写片段（构建时内联）
 ```
 
 请求流程：`/<key>/sub?target=clash&url=...` → `gen_cfg()` → 取规则（内置表展开，或并发拉
 ACL4SSR）→ 解析节点 → 去重重命名 → 按规则引用剪除没人用的策略组 → 注入策略组 →
-应用覆写 → `yaml.dump`。
+应用覆写 → 应用网络防护 → `yaml.dump`。
 
 ## 必须知道的几件事
 
@@ -49,7 +51,7 @@ ACL4SSR）→ 解析节点 → 去重重命名 → 按规则引用剪除没人�
 `build/build.mjs` 使用开源 esbuild，将 ESM、YAML 和 HTML 打包成单文件。它：
 
 - `.yaml` 数据文件会转成 JS 字面量内联，`zju-override.yaml` 因此可以直接被 ESM 导入。
-- `.html` 文件按文本导入，表单模板是 `src/pages/form.html`，入口只负责注入订阅接口地址。
+- `.html` 文件按文本导入，构建时将 `src/pages/form.js` 内联进 `src/pages/form.html` 的 `__FORM_SCRIPT__`，入口只负责注入订阅接口地址。
 - 产物会检查入口默认导出和未打包的外部 import。
 - 产物必须保持**零外部 import**（Cloudflare 控制台直接粘贴部署依赖这一点）。
 
@@ -166,6 +168,8 @@ ACL4SSR 的 `ProxyMedia.list` 里有 `URL-REGEX`，mihomo v1.19 已移除该类�
 isolate 内会被后续请求读到。写法对齐 clash-verge-rev 的 `utils/network.rs`（它只设 UA，
 Accept 交给 reqwest 默认的 `*/*`），所以请求里也不再自己塞浏览器风格的 Accept。
 
+<a id="relay-default"></a>
+
 ### 中继：`relay=1` 时把链接交给 api.v1.mk
 
 `src/core/relay.js`：带着订阅链接请求 `https://api.v1.mk/sub?target=clash&url=...`，只取
@@ -180,8 +184,10 @@ Accept 交给 reqwest 默认的 `*/*`），所以请求里也不再自己塞浏�
   api.v1.mk 出错时也回 200，正文是 `No nodes were found!` 之类的纯文本，直接透传等于给
   客户端一份坏配置。实测它还会对某些上游直接回 403（`raw.githubusercontent.com`、
   `cdn.jsdelivr.net` 都被挡），这种情况同样落回本地。
-- 中继模式下 `rules` / `dns` / `ovr` / `udp` / `tfo` 仍由本地配置生效；表单只在「仅输出节点列表」时置灰这些控件。
-- 表单默认勾选这个开关（兼容性更好），旁边的 i 提示说明拉取失败会自动回退本地转换。
+- **项目默认开启中继模式。** 表单的 `#relay` 保留 `checked`，生成和一键导入默认带 `relay=1`。允许取消勾选，提示完整来源会交给第三方，失败时回退本地。保留已有接口语义，省略 `relay` 或传 `0` 时直接获取。
+- 中继与校园网覆写相互独立。仅节点模式跳过分流、DNS、覆写和 WebRTC 防护，保留节点原始地址族、UDP 和 TFO 设置。
+- **完整配置和表单默认开启网站出口 IPv4 与 WebRTC 严格防护**。关闭时显式传 `ipv4=0` 或 `webrtc=0`，仅节点列表省略两者。不得过滤 IPv6 入口或把节点的 `ip-version` 强制改成 IPv4。
+- `ipv4=1` 保留全局 IPv6，使用 normal DNS 关闭 AAAA 应答、禁止嗅探改写目标并拒绝目标 IPv6。NodeSeek 通过节点选择走 DoH。`webrtc=1` 启用 TUN 严格路由，拒绝接管的 UDP。任一开启则保留完整 DNS。限制见 [README](README.md#网络防护)。
 
 验证方式：本地起 worker 打一次 `relay=1`，看返回是不是本项目生成的完整配置（`proxies:` + `rules:`）
 且 `Subscription-Userinfo` 跟着透传。
@@ -220,12 +226,13 @@ Mihomo Party 都认这个协议。**`url=` 必须放在最后**：Clash Verge �
 ## 测试
 
 ```bash
+npm test            # 构建并运行表单、中继和网络防护回归测试
 npm run test:mihomo # 用本机 mihomo 内核校验产出配置，需要网络
 ```
 
 **改动规则、策略组、覆写相关代码后必须跑 `npm run test:mihomo`。** 配置检查器只能验证
 「你以为的」格式——规则组名位置、内核支持的规则类型等问题，只有真实 mihomo 内核能确认。
-内核路径取自 Clash Verge，没装则自动跳过。改 `src/pages/form.html` 后请自己用浏览器按
+内核路径取自 Clash Verge，没装则自动跳过。改 `src/pages/form.html` 或 `src/pages/form.js` 后请自己用浏览器按
 390px 和桌面宽度各看一遍。
 
 ## 前端
@@ -236,7 +243,7 @@ npm run test:mihomo # 用本机 mihomo 内核校验产出配置，需要网络
   内联脚本切 `data-bs-theme` 实现，不需要另写一套深色样式。
 - **移动端优先**：小屏输入控件字号不低于 16px，底部操作栏内边距包含安全区。桌面并排展示
   新输入和历史记录，小屏依次堆叠。设置通过原生 `details` 折叠。
-- 修改表单结构时，同步检查内联脚本按 id 查找的控件。
+- 修改表单结构时，同步检查 `src/pages/form.js`按 id 查找的控件。
 - 历史记录（`zju.sub.history.v1`）和输入草稿（`zju.sub.draft.v1`）存 `localStorage`。
   勾选条目和输入框内容用 `|` 拼成 `url`。保存失败时保留输入并显示存储状态。
   修改组合或设置后清除旧链接，复制按钮在生成新链接后启用。

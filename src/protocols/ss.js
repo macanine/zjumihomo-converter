@@ -14,7 +14,7 @@ function decode_ss(ssLink) {
     "2022-blake3-chacha8-poly1305"
   ]);
 
-  var datapart, password, cipher, server, port, name, ss, parts, decodedPassword, randomName, t0, t1, plugin, pl;
+  var datapart, password, cipher, server, port, name, ss, randomName, t0, t1, plugin, pl;
 
   if (!ssLink.startsWith(pre)) {
     return null;
@@ -67,23 +67,24 @@ function decode_ss(ssLink) {
       }
     }
 
-    if (/@\S+:\d+/.test(datapart)) {  // ss://base64(cipher:pswd)@server:port
-      parts = datapart.split(/[@:]/);
-      decodedPassword = decodeBase64(parts[0]);
-      cipher = decodedPassword.split(':')[0];
-      password = decodedPassword.split(':')[1];
-      server = parts[1];
-      port = parseInt(parts[2], 10);
-    } else if (/^[-_a-zA-Z0-9+\/=]+$/.test(datapart)) {   // ss://bas64(cipher:pswd@server:port)
-      datapart = decodeBase64(datapart);
-      parts = datapart.split(/[@:]/);
-      cipher = parts[0];
-      password = parts[1];
-      server = parts[2];
-      port = parseInt(parts[3], 10);
-    }
+    // 兼容整串编码和仅凭据编码。密码可含冒号及 @，IPv6 地址也可含冒号。
+    const legacy = !datapart.includes('@');
+    const body = legacy ? decodeBase64(datapart) : datapart;
+    if (!body) return null;
+    const at = body.lastIndexOf('@');
+    if (at < 1) return null;
+    const credentials = legacy ? body.slice(0, at) : decodeBase64(body.slice(0, at));
+    const separator = credentials?.indexOf(':');
+    if (!credentials || separator < 1) return null;
+    cipher = credentials.slice(0, separator);
+    password = credentials.slice(separator + 1);
+    const endpoint = body.slice(at + 1).match(/^(.+):(\d{1,5})\/?$/);
+    if (!endpoint) return null;
+    server = endpoint[1].replace(/^\[|\]$/g, '');
+    port = Number(endpoint[2]);
+    if (!server || port > 65535 || !password) return null;
   } catch (e) {
-    console.error("SS decode error: " + ssLink + '\n', e);
+    console.warn("SS decode error");
     return null;
   }
 
