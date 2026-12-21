@@ -187,7 +187,7 @@ Accept 交给 reqwest 默认的 `*/*`），所以请求里也不再自己塞浏�
 - **项目默认开启中继模式。** 表单的 `#relay` 保留 `checked`，生成和一键导入默认带 `relay=1`。允许取消勾选，提示完整来源会交给第三方，失败时回退本地。保留已有接口语义，省略 `relay` 或传 `0` 时直接获取。
 - 中继与校园网覆写相互独立。仅节点模式跳过分流、DNS、覆写和 WebRTC 防护，保留节点原始地址族、UDP 和 TFO 设置。
 - **完整配置和表单默认开启网站出口 IPv4 与 WebRTC 严格防护**。关闭时显式传 `ipv4=0` 或 `webrtc=0`，仅节点列表省略两者。不得过滤 IPv6 入口或把节点的 `ip-version` 强制改成 IPv4。
-- `ipv4=1` 保留全局 IPv6，使用 normal DNS 关闭 AAAA 应答、禁止嗅探改写目标并拒绝目标 IPv6。NodeSeek 通过节点选择走 DoH。`webrtc=1` 启用 TUN 严格路由，拒绝接管的 UDP。任一开启则保留完整 DNS。限制见 [README](README.md#网络防护)。
+- `ipv4=1` 保留全局 IPv6，使用 normal DNS 关闭 AAAA 应答、禁止嗅探改写目标并拒绝目标 IPv6。NodeSeek 通过节点选择走 DoH。`webrtc=1` 启用 TUN 严格路由，拦截常见 STUN/TURN 域名和 3478–3479、5349 端口（不全局拒绝 UDP）。任一开启则保留完整 DNS。限制见 [README](README.md#网络防护)。
 
 验证方式：本地起 worker 打一次 `relay=1`，看返回是不是本项目生成的完整配置（`proxies:` + `rules:`）
 且 `Subscription-Userinfo` 跟着透传。

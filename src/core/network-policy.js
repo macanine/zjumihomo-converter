@@ -30,11 +30,12 @@ function apply_network_policy(cfg, { ipv4, webrtc }) {
     rules.push('IP-CIDR6,::/0,REJECT,no-resolve');
   }
   if (webrtc) {
-    // STUN 可以使用任意 UDP 端口，仅拦 3478 不够。系统代理也无法接管所有 UDP。
+    // 系统代理无法接管 UDP，需要开启 TUN；但不一刀切拒绝全部 UDP，
+    // 否则会拦掉微信图片/语音、QUIC、游戏和局域网流量，仅拦截常见 STUN/TURN 端口与域名。
     cfg.tun.enable = true;
     cfg.tun['strict-route'] = true;
     delete cfg.tun['route-exclude-address'];
-    rules.push('NETWORK,UDP,REJECT', 'DST-PORT,3478-3479/5349,REJECT',
+    rules.push('DST-PORT,3478-3479/5349,REJECT',
       'DOMAIN-REGEX,(^|[.])(stun|turn)s?[0-9]*[.],REJECT');
   }
   cfg.rules.unshift(...rules);

@@ -68,7 +68,7 @@ https://<域名>/<key>/sub?target=clash&relay=1&url=<订阅链接>
 
 - 节点入口保留原始地址族及 `ip-version`。全局 `ipv6: true` 允许连接 IPv6 节点。网站出口通过 `dns.ipv6: false`、`enhanced-mode: normal` 返回真实 A 地址，拒绝目标 IPv6 连接。嗅探域名只参与分流，避免把目标 IP 改回域名。
 - 请使用 TUN 和内置 DNS。浏览器私有 DNS、显式 HTTP CONNECT 或 SOCKS 域名请求可能绕过本地解析。代理服务端自行解析或改写目标时，必须在服务端限制出口地址族才能保证 IPv4。
-- WebRTC 严格防护启用 [TUN 严格路由](https://wiki.metacubex.one/config/inbound/tun/)，移除模板的路由排除项，在校园网规则前拒绝进入分流的全部 UDP、常见 STUN/TURN 域名和 3478–3479、5349 端口。会影响 QUIC、语音、游戏和局域网。与 `list=true` 同用返回 400。
+- WebRTC 防护启用 [TUN 严格路由](https://wiki.metacubex.one/config/inbound/tun/)，移除模板的路由排除项，在校园网规则前拒绝常见 STUN/TURN 域名和 3478–3479、5349 端口（不再全局拒绝全部 UDP，避免影响微信、QUIC、语音和游戏）。与 `list=true` 同用返回 400。
 - 请在客户端确认 TUN 权限、规则模式和最终配置。系统代理未接管的流量、浏览器本地 ICE 地址和非标准 TCP 中继仍有风险。应在浏览器禁用不需要的 WebRTC，或使用 [Chrome 的 WebRTC IP 策略](https://developer.chrome.com/docs/extensions/reference/api/privacy) 限制非代理 UDP，参见 [RFC 8828](https://www.rfc-editor.org/rfc/rfc8828.html)。内核配置校验无法证明实际网络零泄露。
 
 ### NodeSeek 访问排查

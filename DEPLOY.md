@@ -111,10 +111,10 @@ base="https://<域名>/<key>"
 curl -fsS "$base" | grep 'id="relay" checked'
 curl -fsSG "$base/sub" --data-urlencode 'url=trojan://demo@192.0.2.1:443#demo' \
   -d 'target=clash&relay=1' | \
-  grep -E '^(proxies:|proxy-groups:|rules:)|ipv6:|enhanced-mode:|strict-route:|NETWORK,UDP,REJECT'
+  grep -E '^(proxies:|proxy-groups:|rules:)|ipv6:|enhanced-mode:|strict-route:|DST-PORT,3478-3479/5349,REJECT'
 ```
 
-确认配置含节点、策略组、规则、全局 `ipv6: true`、DNS `ipv6: false` 和 `enhanced-mode: normal`、`strict-route: true` 和 UDP 拒绝规则。中继不可用时项目会回退本地转换，仅凭 YAML 不能判定第三方服务可用。防护的使用条件见 [网络防护](README.md#网络防护)。
+确认配置含节点、策略组、规则、全局 `ipv6: true`、DNS `ipv6: false` 和 `enhanced-mode: normal`、`strict-route: true` 和 STUN/TURN 端口拒绝规则。中继不可用时项目会回退本地转换，仅凭 YAML 不能判定第三方服务可用。防护的使用条件见 [网络防护](README.md#网络防护)。
 
 ---
 

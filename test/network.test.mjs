@@ -41,7 +41,12 @@ test('联合防护先于校园网规则，强制完整 DNS，不污染后续请�
   assert.equal(cfg.tun.enable, true);
   assert.equal(cfg.tun['strict-route'], true);
   assert.equal(cfg.tun['route-exclude-address'], undefined);
-  assert.deepEqual(cfg.rules.slice(0, 2), ['IP-CIDR6,::/0,REJECT,no-resolve', 'NETWORK,UDP,REJECT']);
+  assert.deepEqual(cfg.rules.slice(0, 3), [
+    'IP-CIDR6,::/0,REJECT,no-resolve',
+    'DST-PORT,3478-3479/5349,REJECT',
+    'DOMAIN-REGEX,(^|[.])(stun|turn)s?[0-9]*[.],REJECT',
+  ]);
+  assert.ok(!cfg.rules.includes('NETWORK,UDP,REJECT'));
   assert.ok(cfg.proxies.every(node => node['ip-version'] === undefined));
   assert.ok(cfg.proxies.some(node => node.name === 'ZJUconnect'));
   assert.ok(cfg['proxy-groups'].some(group => group.proxies.includes('ipv6')));
@@ -60,7 +65,8 @@ test('仅节点保留双栈和域名，纯 IPv6 入口也能使用', async () =>
   assert.equal(full.proxies[0].server, '2001:db8::1');
   assert.equal(full.dns.ipv6, false);
   assert.equal(full.tun['strict-route'], true);
-  assert.ok(full.rules.includes('NETWORK,UDP,REJECT'));
+  assert.ok(!full.rules.includes('NETWORK,UDP,REJECT'));
+  assert.ok(full.rules.includes('DST-PORT,3478-3479/5349,REJECT'));
   assert.deepEqual(Object.keys(await config({ list: 'true' })), ['proxies']);
 });
 
