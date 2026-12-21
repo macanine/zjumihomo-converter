@@ -37,11 +37,10 @@ export const clash_config = {
       "fc00::/7"
     ]
   },
-  // DNS 上游分两段：校内域名由 zju-override.yaml 的 nameserver-policy 交给校内
-  // DNS 解析，这里只兜住其余（外部）域名。校园网会拦截发往校外的明文 53 端口
-  // （实测 1.1.1.1 / 8.8.8.8 / 223.5.5.5 查同一个被墙域名返回同一批错误 IP），
-  // 所以国内域名用 114 的结果是好的，国外域名靠下面那组 DoT fallback 校正——
-  // 那组走 TCP 853，没有被拦截，删掉就没有反污染能力了。
+  // DNS 上游全部采用纯 IP 加密协议（DoH / DoT），避免域名 bootstrap 循环和校园网
+  // 对明文 UDP 53 端口的劫持：校内域名由 zju-override.yaml 的 nameserver-policy
+  // 交给校内 DNS，代理节点域名走 proxy-server-nameserver，直连域名走 direct-nameserver，
+  // 国内默认走阿里/腾讯 IP DoH，国外污染结果由 IP DoT/DoH fallback 校正。
   "dns": {
     "enable": true,
     "listen": "0.0.0.0:1053",
@@ -54,15 +53,23 @@ export const clash_config = {
     "enhanced-mode": "fake-ip",
     "fake-ip-range": "198.18.0.1/16",
     "use-hosts": true,
+    "proxy-server-nameserver": [
+      "https://223.5.5.5/dns-query",
+      "https://1.12.12.12/dns-query",
+      "tls://223.5.5.5:853"
+    ],
+    "direct-nameserver": [
+      "https://223.5.5.5/dns-query",
+      "https://1.12.12.12/dns-query"
+    ],
     "nameserver": [
-      "114.114.114.114"
+      "https://223.5.5.5/dns-query",
+      "https://1.12.12.12/dns-query"
     ],
     "fallback": [
       "tls://1.1.1.1:853",
-      "tls://dns.opendns.com",
-      "tls://dns.umbrella.com",
-      "tls://dns.sse.cisco.com",
-      "tls://dns.adguard-dns.com"
+      "tls://8.8.8.8:853",
+      "https://1.1.1.1/dns-query"
     ],
     "fallback-filter": {
       "geoip": true,
@@ -75,9 +82,8 @@ export const clash_config = {
     "fake-ip-filter-mode": "blacklist",
     // 名单以「绕过 mihomo 的进程也要能拿真实 IP」为准：本机/局域网、NTP、
     // Windows NCSI、STUN 与游戏主机 NAT、captive portal 检测。国内域名不逐条列，
-    // 末尾的 geosite:cn 一并覆盖——旧模板里音乐/银行/运营商那一大段都因此删去。
+    // 末尾的 geosite:cn 一并覆盖。注意不要放 '*'，否则 fake-ip 会被整体禁用。
     "fake-ip-filter": [
-      "*",
       "+.lan",
       "*.localdomain",
       "*.example",
