@@ -1,3 +1,5 @@
+import { DOMESTIC_DOMAINS } from '../rules/builtin.js';
+
 // 节点入口遵循订阅指定的地址族，网站出口由分流和 DNS 控制。
 function prepare_nodes(nodes, { udp, tfo }) {
   const overrides = {};
@@ -11,10 +13,32 @@ function prepare_nodes(nodes, { udp, tfo }) {
     .map(node => ({ ...node, ...overrides }));
 }
 
-// 最后应用，防止校园网和远端规则先命中 DIRECT。
+// dns.ipv6 只约束客户端的 DNS 应答。HTTP CONNECT / SOCKS 传入域名时，
+// 内置 DIRECT 仍可能拨到 IPv6。单独限制直连出口，保留订阅节点的 IPv6 入口。
+function use_ipv4_direct(cfg) {
+  const group = cfg['proxy-groups'].find(g => g.name === '🎯 全球直连');
+  const index = group?.proxies.indexOf('DIRECT') ?? -1;
+  if (index < 0) return;
+
+  const used = new Set([...cfg.proxies, ...cfg['proxy-groups']].map(p => p.name));
+  let name = 'IPv4 直连';
+  for (let n = 2; used.has(name); n++) name = 'IPv4 直连-' + n;
+  cfg.proxies.push({ name, type: 'direct', 'ip-version': 'ipv4', udp: true });
+  group.proxies[index] = name;
+}
+
+// 最后应用，避免把直连出口注入自动选节点的组，也防止校园网规则先于防护命中。
 function apply_network_policy(cfg, { ipv4, webrtc }) {
   const rules = [];
+  // 命中 nameserver-policy 才会跳过并发的国外 fallback，保留覆写中的专用 DNS。
+  if (cfg.dns?.nameserver) {
+    const policy = cfg.dns['nameserver-policy'] ??= {};
+    for (const domain of DOMESTIC_DOMAINS) {
+      policy['+.' + domain] ??= cfg.dns.nameserver.slice();
+    }
+  }
   if (ipv4) {
+    use_ipv4_direct(cfg);
     cfg.ipv6 = true;
     cfg.dns.ipv6 = false;
     // fake-ip 和 redir-host 会把目标还原成域名，远端可能再次选择 AAAA。
@@ -22,7 +46,6 @@ function apply_network_policy(cfg, { ipv4, webrtc }) {
     cfg.dns['enhanced-mode'] = 'normal';
     cfg.sniffer['override-destination'] = false;
     // NodeSeek 在校园网明文 DNS 下可能拿到错误的 A 记录。
-    cfg.dns['nameserver-policy'] ??= {};
     cfg.dns['nameserver-policy']['+.nodeseek.com'] = [
       'https://1.1.1.1/dns-query#🚀 节点选择',
       'https://1.0.0.1/dns-query#🚀 节点选择',

@@ -47,12 +47,51 @@ test('联合防护先于校园网规则，强制完整 DNS，不污染后续请�
     'DOMAIN-REGEX,(^|[.])(stun|turn)s?[0-9]*[.],REJECT',
   ]);
   assert.ok(!cfg.rules.includes('NETWORK,UDP,REJECT'));
-  assert.ok(cfg.proxies.every(node => node['ip-version'] === undefined));
+  assert.ok(cfg.proxies.filter(node => node.type !== 'direct').every(node => node['ip-version'] === undefined));
   assert.ok(cfg.proxies.some(node => node.name === 'ZJUconnect'));
   assert.ok(cfg['proxy-groups'].some(group => group.proxies.includes('ipv6')));
   const normal = await config({ ipv4: '0', webrtc: '0' });
   assert.equal(normal.dns.ipv6, true);
   assert.equal(normal.tun.enable, false);
+  assert.equal(normal['proxy-groups'].find(g => g.name === '🎯 全球直连').proxies[0], 'DIRECT');
+  assert.ok(!normal.proxies.some(node => node.type === 'direct'));
+});
+
+test('微信图片和国内网站通过 IPv4 直连，直连出口不混进测速、代理或校园网组', async () => {
+  for (const options of [{}, { ovr: '0', webrtc: '0' }, { rules: 'unknown' }]) {
+    const cfg = await config(options);
+    const groups = cfg['proxy-groups'];
+    const direct = groups.find(g => g.name === '🎯 全球直连');
+    const name = direct.proxies[0];
+    assert.deepEqual(cfg.proxies.find(p => p.name === name), {
+      name, type: 'direct', 'ip-version': 'ipv4', udp: true,
+    });
+    assert.deepEqual(groups.filter(g => g.proxies.includes(name)), [direct]);
+    assert.ok(!direct.proxies.includes('DIRECT'));
+    assert.ok(cfg.rules.includes('GEOIP,CN,🎯 全球直连'));
+    if (!options.rules) {
+      for (const domain of ['qpic.cn', 'qlogo.cn', 'qq.com', 'gtimg.com', 'weixin.com', 'zhihu.com']) {
+        const i = cfg.rules.indexOf('DOMAIN-SUFFIX,' + domain + ',🎯 全球直连');
+        assert.ok(i >= 0 && i < cfg.rules.indexOf('GEOIP,CN,🎯 全球直连'), domain);
+        assert.deepEqual(cfg.dns['nameserver-policy']['+.' + domain], cfg.dns.nameserver);
+      }
+      assert.ok(cfg.dns.fallback.length > 0);
+      assert.equal(cfg.dns['nameserver-policy']['+.cn'], undefined);
+    }
+    if (options.ovr !== '0') {
+      assert.deepEqual(groups.find(g => g.name === '🏫 校园网').proxies, ['DIRECT', 'ZJUconnect']);
+      assert.ok(cfg.dns['nameserver-policy']['+.zju.edu.cn'].includes('10.10.0.21#🏫 校园网'));
+    }
+  }
+});
+
+test('订阅与 IPv4 直连出口同名时保留原节点', async () => {
+  const name = 'IPv4 直连';
+  const cfg = yaml.load(await (await request({}, 'trojan://test@example.org:443#' + name)).text());
+  const direct = cfg['proxy-groups'].find(g => g.name === '🎯 全球直连');
+  assert.equal(cfg.proxies.find(p => p.name === name).type, 'trojan');
+  assert.equal(cfg.proxies.find(p => p.name === direct.proxies[0]).type, 'direct');
+  assert.notEqual(direct.proxies[0], name);
 });
 
 test('仅节点保留双栈和域名，纯 IPv6 入口也能使用', async () => {
@@ -82,7 +121,7 @@ test('表单默认勾选中继，旧接口省略参数或显式关闭时仍直�
   const endpoint = new URL(fetch_mock.mock.calls[0].arguments[0].url);
   assert.equal(endpoint.hostname, 'api.v1.mk');
   assert.equal(endpoint.searchParams.get('url'), mixed);
-  assert.equal(fallback.proxies.length, 4);
+  assert.equal(fallback.proxies.filter(p => p.type !== 'direct').length, 4);
 });
 
 test('NodeSeek 在强制 IPv4 模式走节点选择，不受校园覆写和本地真实地址干扰', async () => {

@@ -12,9 +12,8 @@ import { AI_GROUP, AI_ITEMS } from './ai.js';
  *   - 其余（开发、下载、游戏、社交、CDN……）都归兜底走代理，逐条列举只是换个
  *     组名走同一条代理，没有意义。
  *
- * 国内段刻意只留「日常必碰的大厂 + cn 后缀 + GEOIP」：其余国内站点解析出的
- * 都是 CN 地址，由 GEOIP,CN 接住（上游 114 对国内域名的答案是准的），逐条
- * 列举只是把同一件事写两遍。想要更细的覆盖面（微软、苹果、下载、游戏……），
+ * 国内段优先匹配常用域名和 cn 后缀，其余解析到国内的站点由 GEOIP,CN 接住。
+ * 想要更细的覆盖面（微软、苹果、下载、游戏……），
  * 换 ACL4SSR 预设，或从那份配置里把对应段落抄回来，组名见 src/config.js。
  *
  * 表项是 [策略组, 条目…]，条目不含逗号按域后缀展开成 DOMAIN-SUFFIX，
@@ -28,6 +27,22 @@ import { AI_GROUP, AI_ITEMS } from './ai.js';
  * 组名必须和 src/config.js 里的策略组对得上。引用不存在的组时规则会被
  * filter_rules 丢掉（mihomo 会拒绝加载引用未知组的配置），改动后需用真实内核校验。
  */
+
+// 这些站点的域名规则与国内 DNS 策略共用名单。不要把整个 .cn 加进 DNS 策略，
+// 以免其他使用 .cn 的服务失去境外备用解析。
+export const DOMESTIC_DOMAINS = [
+  'qq.com', 'qpic.cn', 'qlogo.cn', 'gtimg.com', 'gtimg.cn', 'tencent.com',
+  'wechat.com', 'weixin.com', 'weixinbridge.com', 'servicewechat.com',
+  'taobao.com', 'tmall.com', 'alipay.com',
+  'aliyun.com', 'alicdn.com', 'baidu.com', 'bdstatic.com', 'bilibili.com',
+  'bilivideo.com', 'hdslb.com', 'zhihu.com', 'weibo.com', 'jd.com', '163.com',
+  'netease.com', 'douyin.com', 'bytedance.com', 'snssdk.com', 'ixigua.com',
+  'xiaomi.com', 'mi.com', 'huawei.com', 'vmall.com', 'huaweicloud.com',
+  'meituan.com', 'dianping.com', 'didiglobal.com', 'kuaishou.com', 'pinduoduo.com',
+  'dingtalk.com', 'ele.me', 'amap.com', 'ctrip.com', 'sohu.com', 'sogou.com',
+  '360.com', 'douban.com', 'youku.com', 'iqiyi.com', 'xunlei.com', 'unionpay.com',
+  'cmbchina.com', 'csdn.net', 'gitee.com',
+];
 
 const BUILTIN_TABLE = [
   // 本机、局域网、路由器管理页：这些地址走代理只会连不上。
@@ -67,15 +82,7 @@ const BUILTIN_TABLE = [
   ]],
   // 国内域名：日常必碰的大厂 + cn 后缀 + GEOIP，其余国内站点由 GEOIP,CN 接住
   ['🎯 全球直连', [
-    'qq.com', 'tencent.com', 'wechat.com', 'taobao.com', 'tmall.com', 'alipay.com',
-    'aliyun.com', 'alicdn.com', 'baidu.com', 'bdstatic.com', 'bilibili.com',
-    'bilivideo.com', 'hdslb.com', 'zhihu.com', 'weibo.com', 'jd.com', '163.com',
-    'netease.com', 'douyin.com', 'bytedance.com', 'snssdk.com', 'ixigua.com',
-    'xiaomi.com', 'mi.com', 'huawei.com', 'vmall.com', 'huaweicloud.com',
-    'meituan.com', 'dianping.com', 'didiglobal.com', 'kuaishou.com', 'pinduoduo.com',
-    'dingtalk.com', 'ele.me', 'amap.com', 'ctrip.com', 'sohu.com', 'sogou.com',
-    '360.com', 'douban.com', 'youku.com', 'iqiyi.com', 'xunlei.com', 'unionpay.com',
-    'cmbchina.com', 'csdn.net', 'gitee.com',
+    ...DOMESTIC_DOMAINS,
     'cn', 'edu.cn',
     'GEOIP,CN', 'GEOIP,PRIVATE',
   ]],
