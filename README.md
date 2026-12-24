@@ -29,7 +29,10 @@ https://<域名>/<key>/sub?target=clash&relay=1&url=<订阅链接>
 ```
 
 访问 `https://<域名>/<key>` 打开表单。生成订阅链接时，新输入的订阅和节点会保存到本机浏览器。
-之后可以搜索、勾选历史条目，再与新输入一起生成链接。规则和 DNS 等选项在「转换设置」里。
+可搜索并勾选历史条目，按保存顺序与新输入合并并自动去重。用 Ctrl / ⌘ + Enter 快速生成，修改来源或设置后需要重新生成。历史与草稿含完整来源，仅保存在当前浏览器，使用公共设备后请清空两者。
+
+「转换设置」可切换完整配置与仅节点模式。分流、DNS、校园网、Emoji、UDP 和 TCP Fast Open 在「高级设置」里。开启 WebRTC 严格防护仍可调整节点的 UDP 参数。
+
 **表单默认开启中继**，生成的链接包含 `relay=1`。客户端拉取订阅时，完整来源及凭据会发送给 api.v1.mk，获取失败时回退本地转换。要直接获取，请在「转换设置」中取消勾选并重新生成链接。
 
 点「导入」会用
@@ -67,13 +70,16 @@ https://<域名>/<key>/sub?target=clash&relay=1&url=<订阅链接>
 完整配置默认开启网站出口 IPv4 和 WebRTC 严格防护。已有链接未指定这两个参数时，更新订阅也会启用。要关闭可分别传 `ipv4=0`、`webrtc=0`。任一防护开启时使用完整 DNS，优先于 `dns=0/2`。仅节点列表不应用这两项策略。
 
 - 节点入口保留原始地址族及 `ip-version`。全局 `ipv6: true` 允许连接 IPv6 节点。网站出口通过 `dns.ipv6: false`、`enhanced-mode: normal` 返回真实 A 地址，拒绝目标 IPv6 连接。嗅探域名只参与分流，避免把目标 IP 改回域名。
+- 开启网站出口 IPv4 后，「🎯 全球直连」默认使用「IPv4 直连」。HTTP CONNECT 或 SOCKS 直接传入域名时，内置 `DIRECT` 仍可能重新解析并连接 IPv6，导致部分网络下微信图片、国内网站间歇加载失败。这个专用出口只拨 IPv4，不参与节点测速和自动选择。关闭出口 IPv4 后恢复 `DIRECT`。
 - 请使用 TUN 和内置 DNS。浏览器私有 DNS、显式 HTTP CONNECT 或 SOCKS 域名请求可能绕过本地解析。代理服务端自行解析或改写目标时，必须在服务端限制出口地址族才能保证 IPv4。
 - WebRTC 防护启用 [TUN 严格路由](https://wiki.metacubex.one/config/inbound/tun/)，移除模板的路由排除项，在校园网规则前拒绝常见 STUN/TURN 域名和 3478–3479、5349 端口（不再全局拒绝全部 UDP，避免影响微信、QUIC、语音和游戏）。与 `list=true` 同用返回 400。
 - 请在客户端确认 TUN 权限、规则模式和最终配置。系统代理未接管的流量、浏览器本地 ICE 地址和非标准 TCP 中继仍有风险。应在浏览器禁用不需要的 WebRTC，或使用 [Chrome 的 WebRTC IP 策略](https://developer.chrome.com/docs/extensions/reference/api/privacy) 限制非代理 UDP，参见 [RFC 8828](https://www.rfc-editor.org/rfc/rfc8828.html)。内核配置校验无法证明实际网络零泄露。
 
 ### NodeSeek 访问排查
 
-启用 `ipv4=1` 后，NodeSeek 交给「🚀 节点选择」，通过该组向 Cloudflare DoH 查询真实 IPv4 地址。请更新订阅并选用支持 IPv4 出口的代理节点，避免选中 DIRECT。若浏览器仍复用旧连接，完全退出浏览器再打开。站点的 IPv6 提示本身无法证明 WebRTC 泄露。
+所有完整配置都将 `www.nodeseek.com` 交给「🚀 节点选择」。转换时通过 Cloudflare DoH 只查询这个公开域名的 A 记录，写入 mihomo 的 `hosts`，让 HTTP CONNECT 等域名请求也使用 IPv4 目标。查询超时或失败时使用内置的备用 IPv4 地址。关闭全局 IPv4 后仍保留这个例外，仅节点列表不含此策略。
+
+地址随订阅更新。如果站点更换地址，请刷新订阅并关闭旧连接。代理服务端若自行改写目标或重新解析，仍需使用支持 IPv4 出口的节点。
 
 ### 第三方中继
 
@@ -114,7 +120,7 @@ mihomo 拒绝加载整份配置。
 （默认走 DIRECT），以及置顶的浙大相关分流规则（`*.zju.edu.cn`、`cc98.org`、
 `10.0.0.0/8` 等；`vpn/rvpn/webvpn.zju.edu.cn` 走直连以便校外登录）。
 
-校内域名的 DNS 也强制交给校内 DNS `10.10.0.21`，详见下面的 [DNS](#dns) 一节。
+校内域名同时查询校内 DNS `10.10.0.21` 和公共 DNS，详见下面的 [DNS](#dns) 一节。
 
 调整规则改 [zju-override.yaml](zju-override.yaml)（改完需 `npm run build`）；
 不需要校园网配置就加 `&ovr=0`（此时不会引用校内 DNS，避免在校外拿到一份
@@ -122,31 +128,21 @@ mihomo 拒绝加载整份配置。
 
 ## DNS
 
-上游按「是不是校内域名」分成两段：
+完整 DNS 配置使用以下上游。校园网相关条目仅在开启覆写时生效。
 
 | 域名 | 上游 |
 |---|---|
-| `*.zju.edu.cn`、`*.zjusec.com`、`*.cc98.org` | 校内 DNS `10.10.0.21` 优先，校外自动回退到 `114.114.114.114` |
-| `webvpn.zju.edu.cn`（例外） | 公共 DNS `114.114.114.114` + DoT 兜底 |
-| `nodeseek.com` 及子域名（出口 IPv4 开启时） | 经节点选择访问 Cloudflare DoH |
-| 其余（外部）域名 | `114.114.114.114` |
+| `zju.edu.cn`、`zjusec.com`、`cc98.org` 及子域名 | 校内 DNS `10.10.0.21` 与阿里 DoH 并发查询 |
+| `webvpn.zju.edu.cn`（例外） | 阿里、腾讯 DoH 和 Cloudflare DoT，避免校外登录依赖内网 |
+| `www.nodeseek.com` | 完整配置指定 IPv4 地址，详见 [NodeSeek 访问排查](#nodeseek-访问排查) |
+| `nodeseek.com` 及其他子域名（出口 IPv4 开启时） | 经节点选择访问 Cloudflare DoH |
+| 微信图片、头像和其他[常用国内域名](src/rules/builtin.js) | 只查阿里、腾讯 DoH，不并发请求境外备用 DNS |
+| 其他域名 | 阿里、腾讯 DoH，保留 Cloudflare 和 Google 的备用解析以校正受污染的结果 |
 
-校内 DNS 和 114 会同时尝试：在校内通常校内 DNS 更快，人在校外时 `10.10.0.21` 不可达，
-mihomo 会采用 114 的结果，不需要手动切换。校内 DNS 的查询跟着「🏫 校园网」策略组走，
-组里默认 DIRECT；切到 ZJUconnect 后由 zju-connect 转发。这几个域名同时不做 fake-ip 转换，
-客户端拿到的是校内真实地址，绕过代理的进程也能正常访问。
-
-唯一的例外是 `webvpn.zju.edu.cn`：它是校外入口，公共 DNS 本来就有解析记录，而且必须
-不依赖校内 DNS——不然人在校外（「校园网」组默认 DIRECT）时解析失败，连登录页都打不开。
-条目里直接配了 `114` 加 DoT 兜底两级上游：命中 nameserver-policy 的域名不走模板的
-fallback，得自己兜。
-
-模板里还留着一组国外 DoT（`tls://1.1.1.1:853` 等）作为 `fallback`：校园网会拦截发往
-校外的**明文 53 端口**（实测 `1.1.1.1`、`8.8.8.8`、`223.5.5.5`、`119.29.29.29` 查同一个
-被墙域名返回的是同一批错误 IP），只有 TCP 853 没被拦。所以 `114.114.114.114` 的答案
-对国内域名是准的，国外域名则靠 fallback 校正——实测 `www.google.com` 由 114 拿到的是
-`185.45.5.35` 这类错误结果，最终采用的是 fallback 解析出的真实地址。这组 fallback
-别删，删掉就只剩被污染的答案。
+内置直连规则和 DNS 策略共用 `DOMESTIC_DOMAINS`，包括 `qpic.cn`、`qlogo.cn` 和 `qq.com`。
+内置规则仍将一般的 `.cn` 流量分到直连组，但只对名单内的域名限定 DNS 上游。
+校内 DNS 跟随「🏫 校园网」策略组，默认直连，切到 ZJUconnect 后由 zju-connect 转发。
+校内域名同时排除在 fake-ip 之外，以便绕过代理的应用拿到真实地址。
 
 上游在 [src/config.js](src/config.js)（外部域名）和 [zju-override.yaml](zju-override.yaml)
 （校内域名）里改，改完 `npm run build`。
