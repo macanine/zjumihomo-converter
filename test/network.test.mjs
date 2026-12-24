@@ -3,6 +3,20 @@ import assert from 'node:assert/strict';
 import yaml from 'js-yaml';
 import worker from '../dist/_worker.js';
 
+// 通过固定响应验证 DoH 与订阅来源相互独立，单元测试不依赖公网。
+const doh = 'https://cloudflare-dns.com/dns-query?name=www.nodeseek.com&type=A';
+test.beforeEach(t => {
+  t.mock.method(globalThis, 'fetch', async req => {
+    assert.equal(req.url, doh);
+    return Response.json({ Status: 0, Answer: [
+      { name: 'www.nodeseek.com', type: 1, data: '104.26.11.72' },
+      { name: 'www.nodeseek.com', type: 28, data: '2001:db8::1' },
+      { name: 'other.org', type: 1, data: '1.2.3.4' },
+      { name: 'www.nodeseek.com', type: 1, data: '127.0.0.1' },
+    ] });
+  });
+});
+
 const b64 = text => Buffer.from(text).toString('base64url');
 const v6 = 'trojan://test@[2001:db8::1]:443#ipv6';
 const ss = 'ss://' + b64('aes-256-gcm:p:a@ss') + '@[2001:db8::2]:8388#ss6';
@@ -115,13 +129,25 @@ test('表单默认勾选中继，旧接口省略参数或显式关闭时仍直�
   const fetch_mock = t.mock.method(globalThis, 'fetch', async () => new Response('unavailable', { status: 503 }));
   await config({});
   await config({ relay: '0' });
-  assert.equal(fetch_mock.mock.callCount(), 0);
+  assert.ok(fetch_mock.mock.calls.every(c => c.arguments[0].url === doh));
   const fallback = await config({ relay: '1', ipv4: '1', ovr: '0' });
-  assert.equal(fetch_mock.mock.callCount(), 1);
-  const endpoint = new URL(fetch_mock.mock.calls[0].arguments[0].url);
+  const others = fetch_mock.mock.calls.filter(c => c.arguments[0].url !== doh);
+  assert.equal(others.length, 1);
+  assert.ok(fallback.hosts['www.nodeseek.com'].every(ip => /^([0-9]+[.]){3}[0-9]+$/.test(ip)));
+  const endpoint = new URL(others[0].arguments[0].url);
   assert.equal(endpoint.hostname, 'api.v1.mk');
   assert.equal(endpoint.searchParams.get('url'), mixed);
   assert.equal(fallback.proxies.filter(p => p.type !== 'direct').length, 4);
+});
+
+test('完整配置始终为 www.nodeseek.com 固定 IPv4 目标，保留节点选择和 IPv6 入口', async () => {
+  for (const options of [{}, { ipv4: '0' }, { ipv4: '0', webrtc: '0', dns: '0', ovr: '0' }]) {
+    const cfg = await config(options);
+    assert.deepEqual(cfg.hosts['www.nodeseek.com'], ['104.26.11.72']);
+    assert.ok(cfg.rules.some(r => /^(DOMAIN,www[.]|DOMAIN-SUFFIX,)nodeseek[.]com,🚀 节点选择$/.test(r)));
+    if (cfg.dns?.['enhanced-mode'] === 'fake-ip') assert.ok(cfg.dns['fake-ip-filter'].includes('www.nodeseek.com'));
+    assert.equal(cfg.proxies[0].server, '2001:db8::1');
+  }
 });
 
 test('NodeSeek 在强制 IPv4 模式走节点选择，不受校园覆写和本地真实地址干扰', async () => {

@@ -1,3 +1,4 @@
+import { NODESEEK_HOST, nodeseek_addresses } from './nodeseek.js';
 import { prepare_nodes, apply_network_policy } from './network-policy.js';
 import { gen_nodes } from './nodes.js';
 import { clash_config } from '../config.js';
@@ -80,6 +81,7 @@ async function gen_cfg(data, options = {}) {
 
   // 规则获取和节点解析互不依赖，并发跑以省掉一个网络往返。
   // 立刻挂上 catch，避免提前 return 时留下未处理的 rejection。
+  const nodeseek = is_list ? null : nodeseek_addresses();
   let rules_result = null;
   let rules_promise = null;
   if (!is_list) {
@@ -143,7 +145,9 @@ async function gen_cfg(data, options = {}) {
     }
     cfg.rules = apply_preset_rules(want_rules, cfg.rules);
     // NodeSeek 的本地直连解析可能返回不可用地址。先引用节点选择，避免精简规则时删组。
-    if (ipv4) cfg.rules.unshift('DOMAIN-SUFFIX,nodeseek.com,🚀 节点选择');
+    cfg.hosts = { ...cfg.hosts, [NODESEEK_HOST]: await nodeseek };
+    cfg.rules.unshift(ipv4 ? 'DOMAIN-SUFFIX,nodeseek.com,🚀 节点选择' : 'DOMAIN,' + NODESEEK_HOST + ',🚀 节点选择');
+    if (!ipv4) cfg.dns['fake-ip-filter'].push(NODESEEK_HOST);
     prune_unused_groups(cfg);
 
     // 处理策略组
