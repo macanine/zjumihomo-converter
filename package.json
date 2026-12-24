@@ -11,7 +11,7 @@
     "predeploy": "npm run build",
     "deploy": "wrangler pages deploy",
     "test:mihomo": "node test/mihomo-check.mjs",
-    "test": "npm run build && node --test test/network.test.mjs"
+    "test": "npm run build && node --test test/network.test.mjs test/form.test.mjs"
   },
   "dependencies": {
     "js-yaml": "^4.1.0"

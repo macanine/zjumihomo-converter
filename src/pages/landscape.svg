@@ -1,0 +1,22 @@
+<svg class="landscape" viewBox="0 0 160 42" shape-rendering="crispEdges" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <path id="pine" d="M4 0h1v2h1v2h1v2H6v1h2v2H7v1h2v2H5v2H4v-2H0v-2h2V9H1V7h2V6H2V4h1V2h1z"/>
+    <path id="cloud" d="M0 5h3V3h4V1h2V0h5v1h2v2h5v2h3v1H0z"/>
+    <path id="flower" d="M0 0h1v2H0zM-1 1h3v1h-3z"/>
+  </defs>
+  <path fill="#ffbf54" d="M100 5h8v1h2v2h2v2h1v8h-1v2h-2v2h-2v1h-8v-1h-2v-2h-2v-2h-1v-8h1V8h2V6h2z"/>
+  <g fill="var(--cloud)"><use href="#cloud" x="25" y="16"/><use href="#cloud" x="76" y="11"/><use href="#cloud" x="125" y="6"/></g>
+  <path fill="var(--far)" d="M0 42v-2h7v-2h6v-3h4v-2h6v-3h4v-2h5v2h4v2h7v-3h5v-4h4v-3h5v-4h4v-3h5v-3h3v3h4v3h4v4h5v2h6v3h8v-2h4v-2h5v-3h4v-3h4v-3h3v-3h3v3h4v2h3v4h5v4h5v3h5v3h4v4h4v3h5v5z"/>
+  <path fill="var(--mid)" d="M13 42v-2h9v-2h7v-2h9v-3h7v-3h8v-2h8v-3h6v-3h4v-4h3v3h3v3h5v3h7v3h7v2h7v-2h9v-2h8v-3h8v-2h5v3h4v2h6v3h4v3h6v8z"/>
+  <path fill="var(--near)" d="M32 42v-2h11v-2h6v-2h10v-2h8v-2h8v1h8v2h11v2h10v-1h8v-2h12v-2h12v2h10v3h7v3h4v2z"/>
+  <g fill="var(--near)"><use href="#pine" x="52" y="24"/><use href="#pine" x="73" y="23"/><use href="#pine" x="133" y="19"/></g>
+  <g fill="var(--trees)"><use href="#pine" x="45" y="29"/><use href="#pine" transform="translate(60 16) scale(1.8)"/><use href="#pine" x="78" y="27"/><use href="#pine" transform="translate(138 16) scale(1.75)"/><use href="#pine" x="150" y="28"/>
+    <path d="M33 42v-1h12v-1h11v-2h16v1h13v-2h9v-2h8v-1h20v1h11v2h15v2h6v2h6v1z"/>
+  </g>
+  <path fill="#163b39" d="M100 35v-3h2v-6h-2V15h2v1h2v2h8v-2h2v-1h2v11h-2v6h2v1h4v-2h2v-5h2v-2h3v3h-2v6h-2v2z"/>
+  <path fill="#388279" d="M102 26h12v1h-12zm1 5h1v3h-1zm9 0h1v3h-1z"/>
+  <path fill="#ffda79" d="M103 21h2v3h-2zm8 0h2v3h-2z"/>
+  <path fill="#fff" d="M107 24h2v1h-2zm-4 10h2v1h-2zm8 0h2v1h-2z"/>
+  <g fill="#ffcc58"><use href="#flower" x="90" y="35"/><use href="#flower" x="94" y="37"/><use href="#flower" x="132" y="33"/><use href="#flower" x="56" y="36"/></g>
+  <path fill="var(--trees)" d="M44 9h2v1h2V9h2v1h-2v1h-2v-1h-2zm8-4h2v1h1V5h2v1h-2v1h-1V6h-2z"/>
+</svg>

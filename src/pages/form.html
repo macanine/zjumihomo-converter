@@ -4,921 +4,186 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
-<title>zjumihomo · 订阅转换</title>
-<link rel="icon" href="/favicon.ico" type="image/svg+xml">
+<title>订阅转换 · zjumihomo</title>
+<link rel="icon" href="/favicon.ico?v=2" type="image/svg+xml">
 <script>
-  if (matchMedia('(prefers-color-scheme: dark)').matches) {
-    document.documentElement.setAttribute('data-bs-theme', 'dark');
-  }
+  let theme = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+  try { theme = localStorage.getItem('zju.sub.theme') || theme; } catch {}
+  document.documentElement.dataset.bsTheme = theme;
 </script>
-<style>
-  :root {
-    --bg: #f4f6f9;
-    --surface: #ffffff;
-    --surface-subtle: #f8fafc;
-    --surface-hover: #f1f5f9;
-    --text: #0f172a;
-    --text-muted: #64748b;
-    --border: #e2e8f0;
-    --border-strong: #cbd5e1;
-    --primary: #2563eb;
-    --primary-hover: #1d4ed8;
-    --primary-soft: rgba(37, 99, 235, 0.08);
-    --primary-border: rgba(37, 99, 235, 0.28);
-    --danger: #dc2626;
-    --danger-soft: rgba(220, 38, 38, 0.08);
-    --warn-bg: #fffbeb;
-    --warn-border: #fde68a;
-    --warn-text: #92400e;
-    --switch-off: #cbd5e1;
-    --shadow: 0 1px 2px rgba(15, 23, 42, 0.04), 0 8px 24px -6px rgba(15, 23, 42, 0.07);
-    --radius-lg: 18px;
-    --radius-md: 12px;
-    --radius-sm: 9px;
-    --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
-    --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-  }
-
-  :root[data-bs-theme="dark"] {
-    --bg: #0b1120;
-    --surface: #111827;
-    --surface-subtle: #0f172a;
-    --surface-hover: #1e293b;
-    --text: #f1f5f9;
-    --text-muted: #94a3b8;
-    --border: #1e293b;
-    --border-strong: #334155;
-    --primary: #3b82f6;
-    --primary-hover: #60a5fa;
-    --primary-soft: rgba(59, 130, 246, 0.14);
-    --primary-border: rgba(59, 130, 246, 0.36);
-    --danger: #f87171;
-    --danger-soft: rgba(248, 113, 113, 0.14);
-    --warn-bg: rgba(180, 83, 9, 0.14);
-    --warn-border: rgba(245, 158, 11, 0.32);
-    --warn-text: #fcd34d;
-    --switch-off: #334155;
-    --shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 12px 32px -8px rgba(0, 0, 0, 0.45);
-  }
-
-  *, *::before, *::after { box-sizing: border-box; }
-  [hidden] { display: none !important; }
-
-  html {
-    -webkit-text-size-adjust: 100%;
-    scroll-padding-bottom: calc(6rem + env(safe-area-inset-bottom));
-  }
-
-  body {
-    margin: 0;
-    min-height: 100vh;
-    background: var(--bg);
-    color: var(--text);
-    font-family: var(--font-sans);
-    font-size: 14px;
-    line-height: 1.5;
-    -webkit-font-smoothing: antialiased;
-  }
-
-  .app {
-    max-width: 960px;
-    margin: 0 auto;
-    padding: 28px 16px 36px;
-  }
-
-  /* 顶部栏 */
-  .topbar {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    margin-bottom: 18px;
-  }
-
-  .brand-icon {
-    flex: none;
-    width: 36px;
-    height: 36px;
-    border-radius: 10px;
-    background: linear-gradient(135deg, #2563eb 0%, #3b82f6 100%);
-    box-shadow: 0 4px 12px rgba(37, 99, 235, 0.25);
-    display: grid;
-    place-items: center;
-  }
-
-  .brand-text { min-width: 0; }
-
-  .brand {
-    margin: 0;
-    font-size: 18px;
-    font-weight: 650;
-    letter-spacing: -0.015em;
-    line-height: 1.25;
-  }
-
-  .brand-sub {
-    display: block;
-    font-size: 12px;
-    color: var(--text-muted);
-    margin-top: 1px;
-  }
-
-  .count-badge {
-    margin-left: auto;
-    flex: none;
-    display: inline-flex;
-    align-items: center;
-    padding: 4px 11px;
-    border-radius: 999px;
-    font-size: 12px;
-    font-weight: 600;
-    color: var(--primary);
-    background: var(--primary-soft);
-    border: 1px solid var(--primary-border);
-    white-space: nowrap;
-  }
-
-  /* 主卡片 */
-  .card {
-    background: var(--surface);
-    border: 1px solid var(--border);
-    border-radius: var(--radius-lg);
-    box-shadow: var(--shadow);
-    overflow: clip;
-  }
-
-  .card-body {
-    padding: 24px;
-    display: flex;
-    flex-direction: column;
-    gap: 20px;
-  }
-
-  /* 区块标题 */
-  .panel-head {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 8px;
-    margin-bottom: 10px;
-  }
-
-  .panel-title {
-    margin: 0;
-    font-size: 14px;
-    font-weight: 600;
-    color: var(--text);
-  }
-
-  .panel-title label { cursor: pointer; }
-
-  .hint {
-    margin: 0;
-    font-size: 12.5px;
-    line-height: 1.5;
-    color: var(--text-muted);
-  }
-
-  /* 来源双栏 */
-  .source-grid {
-    display: grid;
-    gap: 16px;
-  }
-
-  .source-panel {
-    min-width: 0;
-    display: flex;
-    flex-direction: column;
-    background: var(--surface-subtle);
-    border: 1px solid var(--border);
-    border-radius: var(--radius-md);
-    padding: 16px;
-    transition: border-color 0.15s ease, box-shadow 0.15s ease;
-  }
-
-  .source-panel:focus-within {
-    border-color: var(--primary-border);
-    box-shadow: 0 0 0 3px var(--primary-soft);
-  }
-
-  /* 输入控件 */
-  .form-control,
-  .form-select {
-    width: 100%;
-    appearance: none;
-    background: var(--surface);
-    color: var(--text);
-    border: 1px solid var(--border-strong);
-    border-radius: var(--radius-sm);
-    padding: 9px 12px;
-    font-family: inherit;
-    font-size: 13.5px;
-    line-height: 1.5;
-    outline: none;
-    transition: border-color 0.15s ease, box-shadow 0.15s ease;
-  }
-
-  .form-control::placeholder { color: var(--text-muted); opacity: 0.72; }
-
-  .form-control:focus,
-  .form-select:focus {
-    border-color: var(--primary);
-    box-shadow: 0 0 0 3px var(--primary-soft);
-  }
-
-  .form-control:disabled,
-  .form-select:disabled {
-    opacity: 0.55;
-    cursor: not-allowed;
-    background: var(--surface-hover);
-  }
-
-  .form-select {
-    padding-right: 34px;
-    cursor: pointer;
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%2364748b' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
-    background-repeat: no-repeat;
-    background-position: right 10px center;
-    background-size: 15px;
-  }
-
-  textarea.form-control {
-    font-family: var(--font-mono);
-    font-size: 13px;
-    line-height: 1.55;
-    resize: vertical;
-  }
-
-  #inputText {
-    flex: 1;
-    min-height: 136px;
-  }
-
-  .input-foot {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px;
-    margin-top: 10px;
-  }
-
-  /* 按钮 */
-  .btn {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 6px;
-    min-height: 36px;
-    padding: 0 14px;
-    border-radius: var(--radius-sm);
-    border: 1px solid transparent;
-    font-family: inherit;
-    font-size: 13.5px;
-    font-weight: 550;
-    line-height: 1;
-    cursor: pointer;
-    white-space: nowrap;
-    transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, transform 0.08s ease;
-  }
-
-  .btn:active:not(:disabled) { transform: translateY(1px); }
-  .btn:disabled { opacity: 0.45; cursor: not-allowed; }
-  .btn:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
-
-  .btn-sm { min-height: 32px; padding: 0 11px; font-size: 12.5px; }
-
-  .btn-primary {
-    background: var(--primary);
-    color: #ffffff;
-  }
-  .btn-primary:hover:not(:disabled) { background: var(--primary-hover); }
-
-  .btn-secondary {
-    background: var(--surface);
-    color: var(--text);
-    border-color: var(--border-strong);
-  }
-  .btn-secondary:hover:not(:disabled) { background: var(--surface-hover); }
-
-  .btn-soft {
-    background: var(--primary-soft);
-    color: var(--primary);
-    border-color: var(--primary-border);
-  }
-  .btn-soft:hover:not(:disabled) { background: rgba(37, 99, 235, 0.15); }
-
-  .btn-ghost {
-    background: transparent;
-    color: var(--text-muted);
-    border-color: var(--border);
-  }
-  .btn-ghost:hover:not(:disabled) { background: var(--surface-hover); color: var(--text); }
-
-  /* 历史记录 */
-  .history-tools {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto auto;
-    gap: 6px;
-    margin-top: 8px;
-  }
-
-  .history-tools .form-control {
-    min-height: 32px;
-    padding: 5px 10px;
-    font-size: 12.5px;
-  }
-
-  .hist-list {
-    list-style: none;
-    margin: 10px 0 0;
-    padding: 0;
-    max-height: 186px;
-    overflow-y: auto;
-    background: var(--surface);
-    border: 1px solid var(--border);
-    border-radius: var(--radius-sm);
-  }
-
-  .hist-item {
-    display: flex;
-    align-items: center;
-    transition: background-color 0.12s ease;
-  }
-
-  .hist-item[hidden] { display: none; }
-  .hist-item + .hist-item { border-top: 1px solid var(--border); }
-  .hist-item:hover { background: var(--surface-hover); }
-  .hist-item:has(:checked) { background: var(--primary-soft); }
-
-  .hist-choice {
-    display: flex;
-    align-items: center;
-    flex: 1;
-    gap: 8px;
-    min-width: 0;
-    min-height: 40px;
-    padding: 6px 10px;
-    cursor: pointer;
-  }
-
-  .hist-choice input[type="checkbox"] {
-    flex: none;
-    width: 16px;
-    height: 16px;
-    margin: 0;
-    accent-color: var(--primary);
-    cursor: pointer;
-  }
-
-  .hist-kind {
-    flex: none;
-    font-size: 11px;
-    font-weight: 600;
-    padding: 2px 6px;
-    border-radius: 5px;
-    color: var(--text-muted);
-    background: var(--surface-hover);
-    border: 1px solid var(--border);
-  }
-
-  .hist-item:has(:checked) .hist-kind {
-    color: var(--primary);
-    border-color: var(--primary-border);
-    background: var(--surface);
-  }
-
-  .hist-label {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-    font-size: 13px;
-  }
-
-  .hist-remove {
-    flex: none;
-    min-width: 36px;
-    min-height: 40px;
-    padding: 0;
-    border: 0;
-    border-radius: 0;
-    background: transparent;
-    color: var(--text-muted);
-    font-size: 17px;
-  }
-  .hist-remove:hover:not(:disabled) {
-    color: var(--danger);
-    background: var(--danger-soft);
-  }
-
-  .history-message {
-    margin: 10px 0 0;
-    padding: 28px 14px;
-    text-align: center;
-    background: var(--surface);
-    border: 1px dashed var(--border-strong);
-    border-radius: var(--radius-sm);
-    font-size: 12.5px;
-    color: var(--text-muted);
-    flex: 1;
-    display: grid;
-    place-items: center;
-  }
-
-  .storage-notice {
-    margin: 8px 0 0;
-    font-size: 12px;
-    color: var(--danger);
-  }
-
-  /* 开关组件 */
-  .switch-row {
-    display: flex;
-    align-items: flex-start;
-    gap: 12px;
-  }
-
-  .switch {
-    flex: none;
-    appearance: none;
-    position: relative;
-    width: 38px;
-    height: 22px;
-    margin: 1px 0 0;
-    border-radius: 999px;
-    background: var(--switch-off);
-    cursor: pointer;
-    transition: background-color 0.16s ease;
-  }
-
-  .switch::after {
-    content: '';
-    position: absolute;
-    top: 3px;
-    left: 3px;
-    width: 16px;
-    height: 16px;
-    border-radius: 50%;
-    background: #ffffff;
-    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.2);
-    transition: transform 0.16s ease;
-  }
-
-  .switch:checked { background: var(--primary); }
-  .switch:checked::after { transform: translateX(16px); }
-  .switch:disabled { opacity: 0.45; cursor: not-allowed; }
-  .switch:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
-
-  .switch-copy {
-    min-width: 0;
-    cursor: pointer;
-    display: block;
-    font-size: 13.5px;
-    font-weight: 600;
-    line-height: 1.35;
-  }
-
-  .switch-copy .hint {
-    display: block;
-    font-weight: 400;
-    margin-top: 3px;
-    font-size: 12px;
-  }
-
-  /* 网络防护卡片 */
-  .network {
-    display: flex;
-    flex-direction: column;
-    gap: 12px;
-  }
-
-  .toggle-grid {
-    display: grid;
-    gap: 12px;
-  }
-
-  .toggle-card {
-    padding: 14px 16px;
-    border-radius: var(--radius-md);
-    border: 1px solid var(--border);
-    background: var(--surface-subtle);
-    transition: background-color 0.15s ease, border-color 0.15s ease;
-  }
-
-  .toggle-card:has(.switch:checked) {
-    background: var(--primary-soft);
-    border-color: var(--primary-border);
-  }
-
-  .callout-warn {
-    margin: 0;
-    padding: 10px 14px;
-    border-radius: var(--radius-sm);
-    background: var(--warn-bg);
-    border: 1px solid var(--warn-border);
-    color: var(--warn-text);
-    font-size: 12.5px;
-    line-height: 1.5;
-  }
-
-  /* 折叠设置 */
-  .settings {
-    border: 1px solid var(--border);
-    border-radius: var(--radius-md);
-    background: var(--surface-subtle);
-    overflow: hidden;
-  }
-
-  .settings summary {
-    list-style: none;
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    padding: 13px 16px;
-    font-size: 13.5px;
-    font-weight: 600;
-    cursor: pointer;
-    user-select: none;
-    transition: background-color 0.12s ease;
-  }
-
-  .settings summary::-webkit-details-marker { display: none; }
-  .settings summary:hover { background: var(--surface-hover); }
-
-  .summary-pill {
-    margin-left: auto;
-    font-size: 12px;
-    font-weight: 500;
-    color: var(--text-muted);
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
-  .chevron {
-    flex: none;
-    width: 16px;
-    height: 16px;
-    color: var(--text-muted);
-    transition: transform 0.18s ease;
-  }
-
-  .settings[open] .chevron { transform: rotate(180deg); }
-
-  .settings-body {
-    padding: 16px;
-    border-top: 1px solid var(--border);
-    background: var(--surface);
-    display: flex;
-    flex-direction: column;
-    gap: 18px;
-  }
-
-  .fields-grid {
-    display: grid;
-    gap: 14px;
-  }
-
-  .field-label {
-    display: block;
-    font-size: 12.5px;
-    font-weight: 550;
-    color: var(--text-muted);
-    margin-bottom: 6px;
-  }
-
-  /* 分段单选 */
-  .segmented {
-    display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    padding: 3px;
-    background: var(--surface-hover);
-    border: 1px solid var(--border);
-    border-radius: var(--radius-sm);
-    gap: 2px;
-  }
-
-  .segmented input {
-    position: absolute;
-    opacity: 0;
-    pointer-events: none;
-  }
-
-  .segmented label {
-    text-align: center;
-    padding: 6px 8px;
-    border-radius: 6px;
-    font-size: 12.5px;
-    font-weight: 550;
-    color: var(--text-muted);
-    cursor: pointer;
-    transition: background-color 0.12s ease, color 0.12s ease, box-shadow 0.12s ease;
-  }
-
-  .segmented input:checked + label {
-    background: var(--surface);
-    color: var(--text);
-    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.1);
-  }
-
-  .segmented input:disabled + label {
-    opacity: 0.45;
-    cursor: not-allowed;
-  }
-
-  .divider {
-    height: 1px;
-    background: var(--border);
-    margin: 0;
-    border: 0;
-  }
-
-  .switch-stack {
-    display: flex;
-    flex-direction: column;
-    gap: 14px;
-  }
-
-  /* 输出区 */
-  .output-panel {
-    background: var(--primary-soft);
-    border: 1px solid var(--primary-border);
-    border-radius: var(--radius-md);
-    padding: 14px 16px;
-  }
-
-  .output-panel .panel-head { margin-bottom: 8px; }
-
-  #outputText {
-    background: var(--surface);
-    font-size: 12.5px;
-    word-break: break-all;
-  }
-
-  /* 底部粘性操作栏 */
-  .actions {
-    position: sticky;
-    bottom: 0;
-    z-index: 5;
-    background: var(--surface);
-    border-top: 1px solid var(--border);
-    padding: 12px 24px calc(12px + env(safe-area-inset-bottom));
-    box-shadow: 0 -6px 20px rgba(15, 23, 42, 0.04);
-  }
-
-  .actions-row {
-    display: grid;
-    grid-template-columns: minmax(0, 1.8fr) minmax(0, 1fr) minmax(0, 0.9fr);
-    gap: 10px;
-  }
-
-  .actions .btn { min-height: 42px; font-weight: 600; }
-
-  #copied {
-    min-height: 18px;
-    margin-top: 6px;
-    font-size: 12px;
-    color: var(--text-muted);
-  }
-
-  footer {
-    text-align: center;
-    margin-top: 18px;
-    font-size: 12px;
-    color: var(--text-muted);
-  }
-
-  footer a {
-    color: var(--text-muted);
-    text-decoration: none;
-    border-bottom: 1px solid transparent;
-  }
-
-  footer a:hover {
-    color: var(--primary);
-    border-bottom-color: var(--primary);
-  }
-
-  @media (min-width: 720px) {
-    .source-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
-    .toggle-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
-    .fields-grid.two { grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); }
-    .fields-grid.even { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
-  }
-
-  @media (max-width: 719.98px) {
-    .app { padding: 16px 12px 24px; }
-    .card-body { padding: 16px; gap: 16px; }
-    .source-panel { padding: 13px; }
-    .actions { padding: 10px 14px calc(10px + env(safe-area-inset-bottom)); }
-    .actions-row { gap: 8px; }
-    .actions .btn { font-size: 13px; padding: 0 8px; }
-    .history-tools { grid-template-columns: 1fr 1fr; }
-    #histSearch { grid-column: 1 / -1; }
-    .input-foot { flex-wrap: wrap; }
-    /* iOS 防止输入框字号小于 16px 触发自动放大 */
-    .form-control, .form-select, textarea.form-control { font-size: 16px; }
-    .summary-pill { max-width: 48vw; }
-  }
-</style>
+<style>__FORM_STYLE__</style>
 </head>
 <body>
-<div class="app">
-
-  <header class="topbar">
-    <span class="brand-icon" aria-hidden="true">
-      <svg width="20" height="20" viewBox="0 0 16 16" shape-rendering="crispEdges">
-        <path fill="#fff" d="M2 5h2V3h2l2 2 2-2h2v2h2v9H2zm3 3h2v2H5zm4 0h2v2H9zM6 12h4v1H6z"/>
-      </svg>
-    </span>
-    <div class="brand-text">
-      <h1 class="brand">zjumihomo</h1>
-      <span class="brand-sub">Clash Meta / mihomo 订阅转换</span>
-    </div>
-    <span id="count" class="count-badge">0 个来源</span>
-  </header>
-
-  <main class="card">
-    <div class="card-body">
-
-      <div class="source-grid">
-        <section class="source-panel" aria-labelledby="inputHeading">
-          <div class="panel-head">
-            <h2 id="inputHeading" class="panel-title"><label for="inputText">添加订阅或节点</label></h2>
-          </div>
-          <textarea id="inputText" class="form-control" rows="5" aria-describedby="inputHint"
-            spellcheck="false" autocapitalize="off" placeholder="粘贴订阅链接、节点链接或 Base64 订阅"></textarea>
-          <div class="input-foot">
-            <p id="inputHint" class="hint">换行或 | 分隔，生成时自动去重并保存到本机。</p>
-            <button id="histSave" class="btn btn-sm btn-soft" type="button">加入历史</button>
-          </div>
-        </section>
-
-        <section class="source-panel" aria-labelledby="historyHeading">
-          <div class="panel-head">
-            <h2 id="historyHeading" class="panel-title" tabindex="-1">历史记录</h2>
-            <span id="histCount" class="hint" role="status"></span>
-          </div>
-          <p class="hint">勾选要合并的订阅与节点，数据仅保存在当前浏览器。</p>
-          <div id="histControls" hidden>
-            <div class="history-tools">
-              <input id="histSearch" type="search" class="form-control" aria-label="搜索历史" placeholder="搜索名称或协议" autocomplete="off">
-              <button id="histToggle" class="btn btn-sm btn-secondary" type="button">全选</button>
-              <button id="clearHistory" class="btn btn-sm btn-ghost" type="button">清空</button>
-            </div>
-            <ul id="histList" class="hist-list" aria-label="已保存的订阅和节点"></ul>
-            <p id="histNoResults" class="history-message" role="status" hidden>没有匹配的历史记录。</p>
-          </div>
-          <p id="histEmpty" class="history-message">生成链接或点击「加入历史」后，条目会出现在这里。</p>
-          <p id="storageNotice" class="storage-notice" role="status" hidden>本机存储不可用或已满，请在关闭页面前备份输入。</p>
-        </section>
+<svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="chain" viewBox="0 0 24 24"><path d="m10 14 4-4m-3-3 2-2a5 5 0 1 1 7 7l-3 3a5 5 0 0 1-7 0m3 2-2 2a5 5 0 0 1-7-7l3-3a5 5 0 0 1 7 0"/></symbol>
+    <symbol id="clock" viewBox="0 0 24 24"><path d="M3 5v5h5M3 10a9 9 0 1 1 1 7m8-10v5l3 2"/></symbol>
+    <symbol id="clipboard" viewBox="0 0 24 24"><rect x="8" y="3" width="8" height="5" rx="2"/><path d="M8 5H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"/></symbol>
+    <symbol id="tune" viewBox="0 0 24 24"><path d="M3 7h3m6 0h9M3 17h9m6 0h3"/><circle cx="9" cy="7" r="3"/><circle cx="15" cy="17" r="3"/></symbol>
+    <symbol id="down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+    <symbol id="copy" viewBox="0 0 24 24"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M15 5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2"/></symbol>
+    <symbol id="launch" viewBox="0 0 24 24"><path d="M14 4h6v6m0-6L10 14m0-9H6a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2v-4"/></symbol>
+    <symbol id="plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+    <symbol id="search" viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></symbol>
+    <symbol id="moon" viewBox="0 0 24 24"><path d="M21 13A9 9 0 0 1 11 3a9 9 0 1 0 10 10Z"/></symbol>
+    <symbol id="sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1 1m12 12 1 1M5 19l1-1M18 6l1-1"/></symbol>
+    <symbol id="github" viewBox="0 0 24 24"><path d="M9 22v-3c-4 1-4-2-6-2.5M15 22v-4a3 3 0 0 0-.8-2.2C18 15.3 21 14 21 9a5 5 0 0 0-1.5-3.5A5 5 0 0 0 19 2s-2 0-4 1.5a12 12 0 0 0-6 0A8 8 0 0 0 5 2a5 5 0 0 0-.5 3.5A5 5 0 0 0 3 9c0 5 3 6.3 6.8 6.8A3 3 0 0 0 9 18v1"/></symbol>
+  </defs>
+</svg>
+<header><div class="wrap navbar">
+  <div class="brand"><svg width="34" height="34" viewBox="0 0 16 16" aria-hidden="true"><rect width="16" height="16" rx="4" fill="#087c68"/><path fill="white" d="M3 4h2v1h1v1h4V5h1V4h2v9H3zm2 4v2h1V8zm5 0v2h1V8zm-3 3v1h2v-1z" fill-rule="evenodd"/></svg>zjumihomo</div>
+  <a href="https://github.com/macanine/zjumihomo-converter" target="_blank" rel="noopener"><svg class="icon"><use href="#github"/></svg>GitHub</a>
+  <button id="theme" class="plain" aria-label="切换深浅主题"><svg class="icon"><use class="day" href="#moon"/><use class="night" href="#sun"/></svg></button>
+</div></header>
+<main class="wrap">
+  <div class="hero">
+    <div><h1>订阅转换</h1><p>合并订阅与节点，生成 Clash Meta / mihomo 订阅链接</p></div>
+    __LANDSCAPE__
+  </div>
+  <section class="card sources" aria-label="订阅来源">
+    <div class="editor">
+      <div class="bar">
+        <h2><svg class="icon"><use href="#chain"/></svg><label for="inputText">订阅来源</label></h2>
+        <button class="soft" id="pasteBtn"><svg class="icon"><use href="#clipboard"/></svg>粘贴</button>
       </div>
-
-      <section class="network" aria-label="网络防护">
-        <div class="toggle-grid">
-          <div class="toggle-card">
-            <div class="switch-row">
-              <input type="checkbox" class="switch" id="ipv4" checked>
-              <label class="switch-copy" for="ipv4">
-                网站出口强制 IPv4
-                <span class="hint" id="ipHint"></span>
-              </label>
-            </div>
-          </div>
-          <div class="toggle-card">
-            <div class="switch-row">
-              <input type="checkbox" class="switch" id="webrtc" checked>
-              <label class="switch-copy" for="webrtc">
-                WebRTC 严格防护
-                <span class="hint" id="rtcHint"></span>
-              </label>
-            </div>
-          </div>
-        </div>
-        <p class="callout-warn" id="warning" hidden>请确保客户端已开启 TUN 模式。通话、游戏和局域网访问可能受影响；浏览器仍可能暴露本地地址或通过 TCP 直连。</p>
-      </section>
-
-      <details class="settings">
-        <summary>
-          <span>转换设置</span>
-          <span class="summary-pill" id="summary"></span>
-          <svg class="chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="m6 9 6 6 6-6"/>
-          </svg>
-        </summary>
-        <div class="settings-body">
-          <div class="fields-grid two">
-            <div>
-              <label for="rules" class="field-label">分流规则</label>
-              <select id="rules" class="form-select">
-                <option value="builtin" selected>内置规则（离线可用）</option>
-                <option value="mini">ACL4SSR Mini（约 3400 条）</option>
-                <option value="mini_adblock">ACL4SSR Mini + 去广告</option>
-                <option value="mini_multi">ACL4SSR Mini 多模式</option>
-                <option value="mini_multicountry">ACL4SSR Mini 多国家</option>
-                <option value="full">ACL4SSR Full（约 9500 条）</option>
-                <option value="full_adblock">ACL4SSR Full + 去广告</option>
-                <option value="full_netflix">ACL4SSR Full + 奈飞</option>
-              </select>
-            </div>
-            <div>
-              <label for="dns" class="field-label">DNS 模式</label>
-              <select id="dns" class="form-select">
-                <option value="normal" hidden>真实 IPv4 地址（normal）</option>
-                <option value="1" selected>启用（fake-ip）</option>
-                <option value="2">仅监听</option>
-                <option value="0">禁用</option>
-              </select>
-            </div>
-          </div>
-
-          <div>
-            <label for="emoji" class="field-label">节点 Emoji</label>
-            <select id="emoji" class="form-select">
-              <option value="1" selected>保留 Emoji，台湾旗帜替换为中国大陆旗帜</option>
-              <option value="0">移除全部 Emoji</option>
-              <option value="2">保留所有 Emoji</option>
-            </select>
-          </div>
-
-          <hr class="divider">
-
-          <div class="fields-grid even">
-            <div>
-              <span id="udpLabel" class="field-label">UDP 代理</span>
-              <div class="segmented" role="group" aria-labelledby="udpLabel">
-                <input type="radio" name="udp" id="udp2" value="2" checked>
-                <label for="udp2">默认</label>
-                <input type="radio" name="udp" id="udp1" value="1">
-                <label for="udp1">启用</label>
-                <input type="radio" name="udp" id="udp0" value="0">
-                <label for="udp0">禁用</label>
-              </div>
-            </div>
-            <div>
-              <span id="tfoLabel" class="field-label">TCP Fast Open</span>
-              <div class="segmented" role="group" aria-labelledby="tfoLabel">
-                <input type="radio" name="tfo" id="tfo2" value="2" checked>
-                <label for="tfo2">默认</label>
-                <input type="radio" name="tfo" id="tfo1" value="1">
-                <label for="tfo1">启用</label>
-                <input type="radio" name="tfo" id="tfo0" value="0">
-                <label for="tfo0">禁用</label>
-              </div>
-            </div>
-          </div>
-
-          <hr class="divider">
-
-          <div class="switch-stack">
-            <div class="switch-row">
-              <input class="switch" type="checkbox" id="ovr" checked>
-              <label class="switch-copy" for="ovr">
-                校园网覆写
-                <span class="hint">ZJUconnect 节点 + 校园网策略组 + 校内 DNS 分流</span>
-              </label>
-            </div>
-            <div class="switch-row">
-              <input class="switch" type="checkbox" id="lm">
-              <label class="switch-copy" for="lm">仅输出节点列表</label>
-            </div>
-            <div class="switch-row">
-              <input class="switch" type="checkbox" id="relay" checked>
-              <label class="switch-copy" for="relay">
-                经 api.v1.mk 获取节点
-                <span class="hint">默认开启。完整来源（含密钥）会发送给第三方，获取失败时回退本地转换。</span>
-              </label>
-            </div>
-          </div>
-        </div>
-      </details>
-
-      <section id="outputPanel" class="output-panel" hidden>
-        <div class="panel-head">
-          <label for="outputText" class="panel-title">订阅链接</label>
-          <span class="hint">含访问凭据，请勿公开分享</span>
-        </div>
-        <textarea id="outputText" class="form-control" rows="2" spellcheck="false" readonly></textarea>
-      </section>
-
-    </div>
-
-    <div class="actions">
-      <div class="actions-row">
-        <button id="generateBtn" class="btn btn-primary" type="button">生成订阅链接</button>
-        <button id="importBtn" class="btn btn-soft" type="button">一键导入</button>
-        <button id="copyBtn" class="btn btn-secondary" type="button" disabled>复制</button>
+      <textarea id="inputText" rows="5" spellcheck="false" autocapitalize="off" autocomplete="off" aria-describedby="inputHint inputError" placeholder="粘贴订阅链接、节点链接或 Base64 内容&#10;多个来源用换行或 | 分隔"></textarea>
+      <p id="inputError" class="error" role="alert" hidden></p>
+      <div class="bar subrow">
+        <p id="inputHint">自动去重，生成时保存到本机</p>
+        <button id="clearInput" class="plain" hidden>清空输入</button>
+        <button id="histSave" class="plain accent"><svg class="icon"><use href="#plus"/></svg>加入历史</button>
       </div>
-      <div id="copied" role="status"></div>
     </div>
-  </main>
-
-  <footer>
-    <a href="https://github.com/macanine/zjumihomo-converter">源码</a>
-    · 可选规则来自 <a href="https://github.com/ACL4SSR/ACL4SSR">ACL4SSR</a>
-  </footer>
-</div>
-
-<script type="module">
-__FORM_SCRIPT__
-</script>
+    <div class="history">
+      <div class="bar">
+        <h2 id="historyHeading" tabindex="-1"><svg class="icon"><use href="#clock"/></svg>历史记录<span id="histCount"></span></h2>
+        <button id="clearHistory" class="plain" hidden>清空</button>
+      </div>
+      <div id="histEmpty">
+        <svg width="72" height="54" viewBox="0 0 36 27" shape-rendering="crispEdges" aria-hidden="true">
+          <path fill="var(--line)" d="M4 24h28v2H4z"/>
+          <path fill="var(--muted)" d="M5 14h2v-3h2V8h18v3h2v3h2v9h-2v1H7v-1H5z"/>
+          <path fill="var(--mint)" d="M7 14h2v-3h2V9h14v2h2v3h2v7H7z"/>
+          <path fill="var(--muted)" d="M11 3h12v2h2v13H11z"/>
+          <path fill="var(--panel)" d="M12 4h10v2h2v11H12z"/>
+          <path fill="var(--line)" d="M14 7h7v1h-7zm0 3h8v1h-8z"/>
+          <path fill="var(--muted)" d="M6 14h9v3h6v-3h9v8H6z"/>
+          <path fill="var(--mint)" d="M6 15h8v3h8v-3h8v7H6z"/>
+          <path fill="var(--accent)" d="M2 5h1V3h1v2h2v1H4v2H3V6H2zm28 2h1V6h1v1h1v1h-1v1h-1V8h-1z"/>
+        </svg>
+        <strong>暂无历史记录</strong><p>保存后可在这里勾选、合并来源</p>
+      </div>
+      <div id="histControls" hidden>
+        <div class="bar search"><svg class="icon"><use href="#search"/></svg>
+          <input id="histSearch" type="search" aria-label="搜索历史" placeholder="搜索名称或协议" autocomplete="off">
+          <button class="plain accent" id="histToggle">全选</button>
+        </div>
+        <ul id="histList" aria-label="已保存的订阅和节点"></ul>
+        <p id="histNoResults" role="status" hidden>没有匹配的记录</p>
+      </div>
+      <template id="historyRow"><li>
+        <label><input type="checkbox"><span class="kind"></span><span class="name"></span></label>
+        <button class="plain remove"><svg class="icon"><use href="#close"/></svg></button>
+      </li></template>
+    </div>
+  </section>
+  <p id="storageNotice" role="status" class="error" hidden>本机存储不可用或已满，关闭前请备份输入。</p>
+  <form class="card settings" id="settings" autocomplete="off">
+    <div class="bar">
+      <h2><svg class="icon"><use href="#tune"/></svg>转换设置</h2>
+      <div class="seg" role="group" aria-label="输出模式">
+        <label for="full"><input type="radio" id="full" name="mode" value="full" checked>完整配置</label>
+        <label for="lm"><input type="radio" id="lm" name="mode" value="list">仅节点</label>
+      </div>
+    </div>
+    <div class="options">
+      <label class="option">
+        <input class="switch" type="checkbox" role="switch" id="relay" checked>
+        <strong>中继获取</strong>
+        <span id="relayHint">完整来源及密钥会发给 api.v1.mk，失败时回退本地转换。</span>
+      </label>
+      <label class="option">
+        <input class="switch" type="checkbox" role="switch" id="ipv4" checked>
+        <strong>网站出口 IPv4</strong>
+        <span id="ipHint"></span>
+      </label>
+      <label class="option">
+        <input class="switch" type="checkbox" role="switch" id="webrtc" checked>
+        <strong>WebRTC 严格防护</strong>
+        <span id="rtcHint"></span>
+      </label>
+    </div>
+    <details id="advanced">
+      <summary>高级设置<span id="summary"></span><svg class="icon"><use href="#down"/></svg></summary>
+      <div class="fields">
+        <label>分流规则
+          <select id="rules">
+            <option value="builtin" selected>内置规则</option>
+            <option value="mini">ACL4SSR Mini</option>
+            <option value="mini_adblock">ACL4SSR Mini + 去广告</option>
+            <option value="mini_multi">ACL4SSR Mini 多模式</option>
+            <option value="mini_multicountry">ACL4SSR Mini 多国家</option>
+            <option value="full">ACL4SSR Full</option>
+            <option value="full_adblock">ACL4SSR Full + 去广告</option>
+            <option value="full_netflix">ACL4SSR Full + 奈飞</option>
+          </select>
+        </label>
+        <label>DNS 模式
+          <select id="dns" aria-describedby="dnsHint">
+            <option value="normal" hidden>真实 IPv4（normal）</option>
+            <option value="1" selected>完整 DNS（fake-ip）</option>
+            <option value="2">仅监听</option>
+            <option value="0">禁用</option>
+          </select>
+          <small id="dnsHint"></small>
+        </label>
+        <label>节点 Emoji
+          <select id="emoji">
+            <option value="1" selected>保留，台湾旗帜替换为中国大陆旗帜</option>
+            <option value="0">移除全部 Emoji</option>
+            <option value="2">保留所有 Emoji</option>
+          </select>
+        </label>
+        <div><strong id="udpLabel">UDP 代理</strong>
+          <div class="seg" role="group" aria-labelledby="udpLabel">
+            <label for="udp2"><input type="radio" name="udp" id="udp2" value="2" checked>默认</label>
+            <label for="udp1"><input type="radio" name="udp" id="udp1" value="1">启用</label>
+            <label for="udp0"><input type="radio" name="udp" id="udp0" value="0">禁用</label>
+          </div>
+        </div>
+        <div><strong id="tfoLabel">TCP Fast Open</strong>
+          <div class="seg" role="group" aria-labelledby="tfoLabel">
+            <label for="tfo2"><input type="radio" name="tfo" id="tfo2" value="2" checked>默认</label>
+            <label for="tfo1"><input type="radio" name="tfo" id="tfo1" value="1">启用</label>
+            <label for="tfo0"><input type="radio" name="tfo" id="tfo0" value="0">禁用</label>
+          </div>
+        </div>
+        <label class="option">
+          <input class="switch" type="checkbox" role="switch" id="ovr" checked>
+          <strong>校园网覆写</strong><span>添加 ZJUconnect、校园网策略组与校内 DNS。</span>
+        </label>
+      </div>
+      <div class="bar notes">
+        <p id="settingsHint"></p>
+        <button type="reset" class="plain accent">恢复默认</button>
+      </div>
+    </details>
+  </form>
+  <div class="card actions">
+    <div id="outputPanel" hidden>
+      <div class="bar"><label for="outputText">订阅链接</label><p>包含访问凭据，请勿公开分享</p></div>
+      <input id="outputText" readonly spellcheck="false">
+    </div>
+    <div class="action-row">
+      <div class="status"><strong id="count"></strong><p id="copied" role="status"></p></div>
+      <button id="copyBtn" disabled><svg class="icon"><use href="#copy"/></svg>复制链接</button>
+      <button id="importBtn"><svg class="icon"><use href="#launch"/></svg>一键导入</button>
+      <button id="generateBtn" class="primary" aria-keyshortcuts="Control+Enter Meta+Enter"><svg class="icon"><use href="#chain"/></svg>生成订阅链接</button>
+    </div>
+  </div>
+  <footer>zjumihomo <span>·</span> 可选规则来自 <a href="https://github.com/ACL4SSR/ACL4SSR" target="_blank" rel="noopener">ACL4SSR</a></footer>
+</main>
+<script type="module">__FORM_SCRIPT__</script>
 </body>
 </html>

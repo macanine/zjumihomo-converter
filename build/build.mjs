@@ -27,12 +27,20 @@ const yamlPlugin = {
 const htmlPlugin = {
   name: 'html-template',
   setup(api) {
-    api.onLoad({ filter: /\.html$/i }, async (args) => ({
-      contents: (await fs.promises.readFile(args.path, 'utf8')).replace(
-        '__FORM_SCRIPT__', () => fs.readFileSync(path.join(path.dirname(args.path), 'form.js'), 'utf8')
-      ),
-      loader: 'text',
-    }));
+    api.onLoad({ filter: /\.html$/i }, async ({ path: file }) => {
+      const sibling = name => path.join(path.dirname(file), name);
+      const read = name => fs.readFileSync(sibling(name), 'utf8');
+      // 表单脚本独立打包，解析与参数函数可以在 Node 中直接测试。
+      const script = await build({
+        entryPoints: [sibling('form.js')], bundle: true, write: false,
+        platform: 'browser', format: 'esm', target: 'es2022',
+      });
+      const contents = fs.readFileSync(file, 'utf8')
+        .replace('__FORM_STYLE__', () => read('form.css'))
+        .replace('__LANDSCAPE__', () => read('landscape.svg'))
+        .replace('__FORM_SCRIPT__', () => script.outputFiles[0].text);
+      return { contents, loader: 'text' };
+    });
   },
 };
 
